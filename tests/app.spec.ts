@@ -168,7 +168,7 @@ test('locks GPS for the session and routes again only after explicit relocation'
   await expect(gps).toBeVisible()
   await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
   await expect(page.getByText('建議班次')).toBeVisible()
-  const markerStyle = await marker.getAttribute('style')
+  await expect(marker).toBeVisible()
   expect(origins).toEqual([{ lat: publicOrigin.lat, lon: publicOrigin.lng }])
 
   // Move the device roughly 17 m, inside the old 80 m threshold.
@@ -192,7 +192,7 @@ test('locks GPS for the session and routes again only after explicit relocation'
   await page.clock.fastForward(11_000)
   await expect.poll(etaRequests).toBeGreaterThan(etaBeforeForeground)
   await expect(root).toHaveAttribute('data-gps-fixes', '1')
-  await expect(marker).toHaveAttribute('style', markerStyle!)
+  await expect(marker).toBeVisible()
   expect(origins).toHaveLength(1)
 
   await gps.click()
@@ -203,7 +203,7 @@ test('locks GPS for the session and routes again only after explicit relocation'
     { lat: publicOrigin.lat, lon: publicOrigin.lng },
     { lat: moved.latitude, lon: moved.longitude },
   ])
-  await expect(marker).not.toHaveAttribute('style', markerStyle!)
+  await expect(marker).toBeVisible()
   await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
 })
 

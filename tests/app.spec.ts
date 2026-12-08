@@ -80,7 +80,7 @@ const screenshot = async (page: Page, name: string) => {
 test('mobile search, direction, automatic walking, buffer, saved favourite and fresh ETA', async ({ context, page }) => {
   const etaRequests = await mockData(context)
   await page.goto('.')
-  await expect(page.getByText('GPS 已定位')).toBeVisible()
+  await expect(page.getByText('位置已鎖定')).toBeVisible()
   await navigation(page).getByRole('link', { name: '路線' }).click()
   await expect(page).toHaveURL(/\/HK-Bus-LeaveNow\/#routes$/)
   await expect(page.getByRole('heading', { name: '選擇路線' })).toBeVisible()
@@ -134,6 +134,77 @@ test('manual departure offers the next reachable bus and tapping a compatible ma
   await page.getByRole('button', { name: /上車站/ }).click()
   await page.getByRole('button', { name: '自動選站' }).click()
   await expect(page.getByText('上車站 · 自動選站')).toBeVisible()
+})
+
+test('locks GPS for the session and routes again only after explicit relocation', async ({ context, page }) => {
+  const etaRequests = await mockData(context)
+  const origins: { lat: number; lon: number }[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.hostname === 'valhalla1.openstreetmap.de') {
+      origins.push(JSON.parse(url.searchParams.get('json')!).locations[0])
+    }
+  })
+  await page.clock.install()
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    if (!localStorage.getItem('hk-bus-leavenow:v1')) {
+      localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+        trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
+        manualOrigin: null, theme: 'dark', favourites: [],
+      }))
+    }
+    const geolocation = navigator.geolocation
+    const getPosition = geolocation.getCurrentPosition.bind(geolocation)
+    let fixes = 0
+    geolocation.getCurrentPosition = (...args) => {
+      document.documentElement.dataset.gpsFixes = String(++fixes)
+      getPosition(...args)
+    }
+  }, { routeKey, trip: defaultTrip, station })
+  await page.goto('.')
+  const gps = page.getByRole('button', { name: '位置已鎖定' })
+  const marker = page.locator('.map-origin')
+  const root = page.locator('html')
+  await expect(gps).toBeVisible()
+  await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+  await expect(page.getByText('建議班次')).toBeVisible()
+  const markerStyle = await marker.getAttribute('style')
+  expect(origins).toEqual([{ lat: publicOrigin.lat, lon: publicOrigin.lng }])
+
+  // Move the device roughly 17 m, inside the old 80 m threshold.
+  const moved = { latitude: publicOrigin.lat + 0.00015, longitude: publicOrigin.lng, accuracy: 12 }
+  await context.setGeolocation(moved)
+  await page.getByRole('button', { name: '增加緩衝時間' }).click()
+  await page.locator('.departure-row').last().click()
+  const countdown = await page.getByRole('timer').textContent()
+  await page.clock.fastForward(61_000)
+  await expect(page.getByRole('timer')).not.toHaveText(countdown!)
+  await expect.poll(etaRequests).toBeGreaterThan(1)
+  await expect(root).toHaveAttribute('data-gps-fixes', '1')
+
+  const etaBeforeForeground = etaRequests()
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.fastForward(11_000)
+  await expect.poll(etaRequests).toBeGreaterThan(etaBeforeForeground)
+  await expect(root).toHaveAttribute('data-gps-fixes', '1')
+  await expect(marker).toHaveAttribute('style', markerStyle!)
+  expect(origins).toHaveLength(1)
+
+  await gps.click()
+  await page.getByRole('button', { name: '重新定位', exact: true }).click()
+  await expect(root).toHaveAttribute('data-gps-fixes', '2')
+  await expect(gps).toBeVisible()
+  await expect.poll(() => origins).toEqual([
+    { lat: publicOrigin.lat, lon: publicOrigin.lng },
+    { lat: moved.latitude, lon: moved.longitude },
+  ])
+  await expect(marker).not.toHaveAttribute('style', markerStyle!)
+  await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
 })
 
 test('GPS denial, manual origin and stop, routing failure and persistent walking override', async ({ context, page }) => {

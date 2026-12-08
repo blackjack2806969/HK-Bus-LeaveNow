@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchEtaDb, type EtaDb } from 'hk-bus-eta'
 import { fetchBusEta } from './eta'
-import { automaticCandidates, distance, matchDepartures, stopKey, usableDepartures } from './model'
+import { automaticCandidates, matchDepartures, stopKey, usableDepartures } from './model'
 import type { BusRoute, Departure, Point, Stop, Trip } from './model'
 import { routingEnabled, walkingRoute, type Walk } from './walking'
 
@@ -48,8 +48,7 @@ export function useNetwork() {
 
 type GeoStatus = 'locating' | 'ready' | 'denied' | 'inaccurate' | 'unavailable'
 export function useOrigin(manual: Point | null) {
-  const [anchor, setAnchor] = useState<Point | null>(null)
-  const [coords, setCoords] = useState<Point | null>(null)
+  const [position, setPosition] = useState<Point | null>(null)
   const [status, setStatus] = useState<GeoStatus>('locating')
   const [requested, setRequested] = useState(0)
   useEffect(() => {
@@ -59,48 +58,27 @@ export function useOrigin(manual: Point | null) {
       return
     }
     let active = true
-    let pending = false
-    function fix() {
-      if (pending || document.hidden) return
-      pending = true
-      navigator.geolocation.getCurrentPosition(({ coords }) => {
-        pending = false
-        if (!active) return
-        const point = { lat: coords.latitude, lng: coords.longitude }
-        setCoords(point)
-        if (coords.accuracy > 150) {
-          setStatus('inaccurate')
-          return
-        }
-        setStatus('ready')
-        setAnchor(previous => previous && distance(previous, point) < 80 ? previous : point)
-      }, error => {
-        pending = false
-        if (!active) return
-        setStatus(error.code === 1 ? 'denied' : 'unavailable')
-        if (error.code === 1) {
-          setAnchor(null)
-          setCoords(null)
-        }
-      }, { enableHighAccuracy: true, maximumAge: 20_000, timeout: 12_000 })
-    }
     setStatus('locating')
-    fix()
-    const interval = setInterval(fix, 60_000)
-    document.addEventListener('visibilitychange', fix)
-    return () => {
-      active = false
-      clearInterval(interval)
-      document.removeEventListener('visibilitychange', fix)
-    }
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (!active) return
+      if (!Number.isFinite(coords.accuracy) || coords.accuracy > 150) {
+        setStatus('inaccurate')
+        return
+      }
+      setPosition({ lat: coords.latitude, lng: coords.longitude })
+      setStatus('ready')
+    }, error => {
+      if (active) setStatus(error.code === 1 ? 'denied' : 'unavailable')
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 })
+    return () => { active = false }
   }, [manual, requested])
-  return { origin: manual ?? anchor, location: manual ?? coords, status: manual ? 'manual' as const : status, retry: () => setRequested(requested + 1) }
+  return { origin: manual ?? position, status: manual ? 'manual' as const : status, retry: () => setRequested(previous => previous + 1) }
 }
 
 type StopPlan = { stop?: Stop; walk?: Walk; routing: 'loading' | 'ready' | 'unavailable' }
 const noPlan: StopPlan = { routing: 'unavailable' }
 
-export function useStopPlan(stops: Stop[], origin: Point | null, trip: Trip, online: boolean) {
+export function useStopPlan(stops: Stop[], origin: Point | null, trip: Trip) {
   const locked = stops.find(stop => stopKey(stop) === trip.lockedStop)
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<{ key: string; plan: StopPlan }>()
@@ -126,7 +104,7 @@ export function useStopPlan(stops: Stop[], origin: Point | null, trip: Trip, onl
     }
     void calculate()
     return () => controller.abort()
-  }, [key, stops, origin, locked, trip.speed, online])
+  }, [key, stops, origin, locked, trip.speed])
 
   let plan = noPlan
   if (result?.key === key) {

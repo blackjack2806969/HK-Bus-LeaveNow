@@ -79,11 +79,11 @@ export function LocationOptions({ manual, setManual, retry, pick }: {
   manual: boolean; setManual: () => void; retry: () => void; pick: () => void
 }) {
   return <div className="form-stack">
-    <p>用 GPS 定位，或者喺地圖揀個出發位置。手動位置會儲存在呢部裝置。</p>
+    <p>GPS 定位後會鎖定出發位置。你可以重新定位，或者喺地圖揀位置。手動位置會儲存在呢部裝置。</p>
     {routingEnabled && <p>計算步行路線時，出發同車站座標會傳俾 FOSSGIS Valhalla。</p>}
     <button type="button" className="primary" onClick={pick}><MapPin size={17} /> 喺地圖揀位置</button>
     <button type="button" className="secondary" onClick={manual ? setManual : retry}>
-      {manual ? <Navigation size={17} /> : <Crosshair size={17} />}{manual ? '轉用 GPS 定位' : '重新取得 GPS 定位'}
+      {manual ? <Navigation size={17} /> : <Crosshair size={17} />}{manual ? '轉用 GPS 定位' : '重新定位'}
     </button>
   </div>
 }

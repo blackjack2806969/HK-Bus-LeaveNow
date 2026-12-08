@@ -2,7 +2,7 @@
 
 一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲可以留喺屋企幾耐。
 
-**Live website** · The planned GitHub Pages URL is [blackjack2806969.github.io/HK-Bus-LeaveNow/](https://blackjack2806969.github.io/HK-Bus-LeaveNow/). It becomes available after repository creation and the first successful Pages deployment.
+**Live website** · The GitHub Pages site is at [blackjack2806969.github.io/HK-Bus-LeaveNow/](https://blackjack2806969.github.io/HK-Bus-LeaveNow/).
 
 <table>
   <tr><th>倒數</th><th>路線</th><th>常用</th></tr>
@@ -55,7 +55,7 @@ In **Settings → Pages → Build and deployment → Source**, choose **GitHub A
 
 ### Architecture
 
-React and TypeScript render the three views. The app keeps trip preferences and favourites in LocalStorage. `hk-bus-eta` loads its upstream stop and route catalogue, with a mirror fallback. Small operator-specific ETA adapters retain HTTP failures, provider timestamps, and stop-direction/service fields that the library’s normalized results can omit. ETA refreshes every 30 seconds in the visible countdown view, with an immediate foreground refresh subject to a short request guard, provider-supplied delays and rate limits. MTR Bus supplies a slower interval, usually 60 seconds. The stop resolver shortlists up to three stops within 800 metres, then compares pedestrian times. If there are no candidates within 800 metres, it can try the nearest compatible stop within 2 km. Less than 80 metres of GPS movement keeps the existing route origin.
+React and TypeScript render the three views. The app keeps trip preferences and favourites in LocalStorage. `hk-bus-eta` loads its upstream stop and route catalogue, with a mirror fallback. Small operator-specific ETA adapters retain HTTP failures, provider timestamps, and stop-direction/service fields that the library’s normalized results can omit. ETA refreshes every 30 seconds in the visible countdown view, with an immediate foreground refresh subject to a short request guard, provider-supplied delays and rate limits. MTR Bus supplies a slower interval, usually 60 seconds. The stop resolver shortlists up to three stops within 800 metres, then compares pedestrian times. If there are no candidates within 800 metres, it can try the nearest compatible stop within 2 km. The app locks the first acceptable GPS fix for the current session. Use 重新定位 to move the origin, or select a point on the map. If routing is unavailable, use 重試步行路線 in the stop selector once connected.
 
 The service worker precaches the shell and caches successful route catalogue responses. The route catalogue is remote and separate from the deploy artifact. Live ETA remains network-only and is kept in memory until the view is closed or reloaded. A missing ETA, a provider error and a stale snapshot have separate states. The app pauses recommendations while offline, after an ETA error, or when an ETA source or successful response is at least 90 seconds old.
 

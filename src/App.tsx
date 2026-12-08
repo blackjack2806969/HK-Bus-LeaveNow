@@ -36,7 +36,7 @@ export default function App() {
   const stops = useMemo(() => db && item ? routeStops(item, db.stopList).filter(stop =>
     stop.seq < item.route.stops[item.company].length - 1 || item.route.stops[item.company].length === 1,
   ) : noStops, [db, item])
-  const plan = useStopPlan(stops, geo.origin, trip, online)
+  const plan = useStopPlan(stops, geo.origin, trip)
   const sortedStops = useMemo(() => geo.origin
     ? nearbyStops(stops, geo.origin) : stops.map(stop => ({ stop, metres: null })), [stops, geo.origin])
   const markerStops = useMemo(() => {
@@ -95,7 +95,7 @@ export default function App() {
     setPanel(undefined)
   }
   const close = () => setPanel(undefined)
-  const geoLabels = { locating: '定位中', ready: 'GPS 已定位', denied: 'GPS 未授權', inaccurate: '定位未夠準確', unavailable: 'GPS 未能定位', manual: '手動位置' }
+  const geoLabels = { locating: '定位中', ready: '位置已鎖定', denied: 'GPS 未授權', inaccurate: '定位未夠準確', unavailable: 'GPS 未能定位', manual: '手動位置' }
   const panelTitles = { settings: '設定', location: '出發位置', pick: '選擇出發位置', map: '車站及步行路線', stops: '選擇上車站', save: '儲存常用路線', delete: '刪除常用路線' }
   const savedRouteMissing = !!trip.routeKey && !!db && !item
 
@@ -116,7 +116,7 @@ export default function App() {
       {page === 'countdown' && <>
         {savedRouteMissing && <div className="notice"><CircleAlert size={16} /> 上次選擇嘅路線已更新，請重新選擇。</div>}
         <Countdown key={JSON.stringify([trip.routeKey, plan.stop && stopKey(plan.stop), tripRevision])} item={item}
-          trip={trip} plan={plan} stops={stops} origin={geo.origin} location={geo.location} online={online} catalogue={routes}
+          trip={trip} plan={plan} stops={stops} origin={geo.origin} location={geo.origin} online={online} catalogue={routes}
           openRoutes={() => open('routes')} openLocation={() => setPanel('location')} openSettings={() => setPanel('settings')}
           openStops={() => setPanel('stops')} expandMap={() => setPanel('map')} lockStop={lockStop} patchTrip={patchTrip}
           save={() => { setLabel(''); setPanel('save') }} loadingCatalogue={!db && !catalogueError} catalogueError={catalogueError} />
@@ -150,9 +150,9 @@ export default function App() {
     {panel && <Modal key={panel} title={panelTitles[panel]} close={close}>
       {panel === 'settings' && <Settings trip={trip} theme={prefs.theme} change={patchTrip} setTheme={theme => setPrefs(previous => ({ ...previous, theme }))} openLocation={() => setPanel('location')} />}
       {panel === 'location' && <LocationOptions manual={!!prefs.manualOrigin} setManual={() => setOrigin(null)} retry={() => { geo.retry(); close() }} pick={() => setPanel('pick')} />}
-      {panel === 'pick' && <TransportMap origin={geo.location} selected={plan.stop} expanded onPick={setOrigin} />}
+      {panel === 'pick' && <TransportMap origin={geo.origin} selected={plan.stop} expanded onPick={setOrigin} />}
       {panel === 'map' && <>
-        <TransportMap origin={geo.location} selected={plan.stop} stops={markerStops} walk={plan.walk} expanded onStop={lockStop} />
+        <TransportMap origin={geo.origin} selected={plan.stop} stops={markerStops} walk={plan.walk} expanded onStop={lockStop} />
         <div className="modal-actions">
           <button type="button" className="secondary" onClick={() => setPanel('location')}><LocateFixed size={17} /> 設定位置</button>
           {!!item && <button type="button" className="secondary" onClick={() => setPanel('stops')}><MapPin size={17} /> 選擇車站</button>}

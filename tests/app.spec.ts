@@ -1,0 +1,238 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { fixtureDb, publicOrigin } from './fixtures'
+import { defaultTrip, MINUTE } from '../src/model'
+
+const catalogueUrl = /https:\/\/(?:data\.hkbus\.app\/|hkbus\.github\.io\/hk-bus-crawling\/)routeFareList\.min\.json$/
+const mapTiles = 'https://tile.openstreetmap.org/**'
+const routing = 'https://valhalla1.openstreetmap.de/route?*'
+const kmb = 'https://data.etabus.gov.hk/v1/transport/kmb/eta/**'
+const capture = process.env.HK_SCREENSHOTS === '1'
+const routeKey = JSON.stringify(['1+1+CHUK YUEN ESTATE+STAR FERRY', 'kmb'])
+const station = '60F1DDDCB555E319'
+
+function line(points: number[][]) {
+  const previous = [0, 0]
+  return points.map(point => point.map((coordinate, index) => {
+    const current = Math.round(coordinate * 1e6)
+    const delta = current - previous[index]
+    previous[index] = current
+    let value = delta < 0 ? ~(delta << 1) : delta << 1
+    let chars = ''
+    while (value >= 32) {
+      chars += String.fromCharCode((value & 31 | 32) + 63)
+      value >>= 5
+    }
+    return chars + String.fromCharCode(value + 63)
+  }).join('')).join('')
+}
+
+async function mockData(context: BrowserContext, options: { denied?: boolean; walkFails?: boolean; old?: boolean; empty?: boolean } = {}) {
+  if (!options.denied) {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: publicOrigin.lat, longitude: publicOrigin.lng, accuracy: 12 })
+  }
+  await context.route(catalogueUrl, route => route.fulfill({
+    json: fixtureDb,
+    headers: { 'access-control-allow-origin': '*' },
+  }))
+  if (!capture) await context.route(mapTiles, route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQImWNgAAIAAAUAAeImBZsAAAAASUVORK5CYII=', 'base64'),
+  }))
+  await context.route(routing, async route => {
+    if (options.walkFails) return route.fulfill({ status: 503, body: 'Temporarily unavailable' })
+    const request = JSON.parse(new URL(route.request().url()).searchParams.get('json')!)
+    const [{ lat, lon }, end] = request.locations
+    const shape = line([[lat, lon], [22.32425, 114.17592], [22.32486, 114.17541], [end.lat, end.lon]])
+    const isWinner = end.lon === 114.17448
+    await route.fulfill({ json: { trip: { summary: { time: isWinner ? 300 : 390, length: isWinner ? .32 : .51 }, legs: [{ shape }] } } })
+  })
+  let batch = 0
+  const now = Date.now()
+  await context.route(kmb, async route => {
+    const id = new URL(route.request().url()).pathname.split('/')[5]
+    const seq = id === 'KNIGHT' ? 1 : id === 'MOKO' ? 3 : 2
+    const times = batch === 0 ? [4, 16, 28] : [28, 17, 4]
+    const timestamp = new Date(now - (options.old ? 6 * MINUTE : 0)).toISOString()
+    await route.fulfill({
+      json: {
+        generated_timestamp: timestamp,
+        data: options.empty ? [] : times.map((minutes, order) => ({
+          route: '1', dir: 'O', seq, service_type: 1, eta: new Date(now + minutes * MINUTE).toISOString(),
+          data_timestamp: timestamp, rmk_tc: minutes === 17 ? '延誤' : minutes === 28 ? '預定班次' : '',
+          eta_seq: order + 1,
+        })),
+      },
+    })
+    batch += 1
+  })
+  return () => batch
+}
+
+const navigation = (page: Page) => page.getByRole('navigation', { name: '主要導覽' })
+const routeButton = (page: Page) => page.getByRole('button', { name: /九巴／龍運 往 尖沙咀碼頭/ }).first()
+const screenshot = async (page: Page, name: string) => {
+  if (!capture) return
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: 'docs/' + name + '.png', animations: 'disabled', scale: 'css' })
+}
+
+test('mobile search, direction, automatic walking, buffer, saved favourite and fresh ETA', async ({ context, page }) => {
+  const etaRequests = await mockData(context)
+  await page.goto('.')
+  await expect(page.getByText('GPS 已定位')).toBeVisible()
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  await expect(page).toHaveURL(/\/HK-Bus-LeaveNow\/#routes$/)
+  await expect(page.getByRole('heading', { name: '選擇路線' })).toBeVisible()
+  await expect(page.getByText('附近車站路線')).toBeVisible()
+  await page.getByRole('searchbox').fill('1')
+  await expect(page.getByText('往 竹園邨')).toBeVisible()
+  await expect(page.getByText('服務類別 2')).toBeVisible()
+  await screenshot(page, 'routes')
+  await routeButton(page).click()
+  await expect(page.getByText('拔萃男書院，太子道西')).toBeVisible()
+  await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+  await expect(page.getByText('仲可以留喺屋企')).toBeVisible()
+  await expect(page.getByText('建議班次')).toBeVisible()
+  await expect(page.getByRole('timer')).toHaveText(/^0[78]:[0-5][0-9]$/)
+  const time = await page.getByRole('timer').textContent()
+  await expect(page.getByRole('timer')).not.toHaveText(time!)
+  await screenshot(page, 'countdown')
+  await page.getByRole('button', { name: '增加緩衝時間' }).click()
+  await expect(page.getByRole('timer')).toHaveText(/^0[67]:[0-5][0-9]$/)
+  await page.getByRole('button', { name: '儲存常用' }).click()
+  await page.getByLabel('常用路線名稱').fill('返工')
+  await page.getByRole('button', { name: '儲存路線' }).click()
+  await expect(page.getByRole('heading', { name: '返工' })).toBeVisible()
+  await expect(page.getByText('緩衝 4 分鐘')).toBeVisible()
+  await screenshot(page, 'favourites')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '返工' })).toBeVisible()
+  await page.getByRole('button', { name: /九巴／龍運 往 尖沙咀碼頭/ }).click()
+  await expect(page.getByText('延誤')).toBeVisible()
+  expect(etaRequests()).toBeGreaterThan(1)
+  await expect(page).toHaveURL(/#countdown$/)
+})
+
+test('manual departure offers the next reachable bus and tapping a compatible marker locks it', async ({ context, page }) => {
+  await mockData(context)
+  await page.goto('.')
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  await page.getByRole('searchbox').fill('1')
+  await routeButton(page).click()
+  await expect(page.getByText('建議班次')).toBeVisible()
+  const departures = page.locator('.departure-row')
+  await departures.first().click()
+  await expect(page.getByText('趕唔切呢班車')).toBeVisible()
+  await page.getByRole('button', { name: /改搭 .* 班次/ }).click()
+  await expect(page.getByText('仲可以留喺屋企')).toBeVisible()
+  await page.getByRole('button', { name: '放大地圖' }).click()
+  await page.getByRole('dialog').locator('[title="選擇車站：勵德街"]').click()
+  await page.getByRole('button', { name: '關閉', exact: true }).click()
+  await expect(page.getByText('上車站 · 已鎖定')).toBeVisible()
+  await expect(page.getByText('勵德街', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /上車站/ }).click()
+  await page.getByRole('button', { name: '自動選站' }).click()
+  await expect(page.getByText('上車站 · 自動選站')).toBeVisible()
+})
+
+test('GPS denial, manual origin and stop, routing failure and persistent walking override', async ({ context, page }) => {
+  await mockData(context, { denied: true, walkFails: true })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { getCurrentPosition: (_: unknown, reject: (error: { code: number }) => void) => reject({ code: 1 }) },
+    })
+  })
+  await page.goto('.')
+  await page.getByRole('button', { name: 'GPS 未授權' }).click()
+  await page.getByRole('button', { name: '喺地圖揀位置' }).click()
+  await page.getByRole('button', { name: '使用呢個位置' }).click()
+  await expect(page.getByRole('button', { name: '手動位置' })).toBeVisible()
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  await page.getByRole('searchbox').fill('尖沙咀碼頭')
+  await routeButton(page).click()
+  await page.getByRole('button', { name: /上車站/ }).click()
+  await expect(page.getByRole('dialog').getByText('洗衣街')).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('button', { name: /協和小學/ }).click()
+  await expect(page.getByText('上車站 · 已鎖定')).toBeVisible()
+  await expect(page.getByText(/只顯示直線距離/)).toBeVisible()
+  await expect(page.getByText('需要步行時間')).toBeVisible()
+  await page.getByRole('button', { name: '設定步行時間' }).click()
+  await page.getByLabel('手動步行時間（分鐘）').fill('6')
+  await page.getByRole('button', { name: '儲存步行設定' }).click()
+  await page.getByRole('button', { name: '關閉', exact: true }).click()
+  await expect(page.getByText('手動步行')).toBeVisible()
+  await expect(page.getByRole('timer')).not.toHaveText('—:—')
+  await page.reload()
+  await expect(page.getByText('手動步行')).toBeVisible()
+  await expect(page.getByText('協和小學，MOKO')).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 780 })
+  await page.getByRole('button', { name: '設定', exact: true }).click()
+  await page.getByLabel('外觀').selectOption('light')
+  await page.getByRole('button', { name: '關閉', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+for (const scenario of [{ old: true, expected: 'ETA 資料未能更新' }, { empty: true, expected: '暫時未有班次' }]) {
+  test(scenario.expected + ' never displays zero minutes', async ({ context, page }) => {
+    await mockData(context, scenario)
+    await page.addInitScript(({ routeKey, trip, station, origin }) => {
+      localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+        trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]), walkOverride: 5 },
+        manualOrigin: origin, theme: 'dark', favourites: [],
+      }))
+    }, { routeKey, trip: defaultTrip, station, origin: publicOrigin })
+    await page.goto('.')
+    await expect(page.getByText(scenario.expected, { exact: true })).toBeVisible()
+    await expect(page.getByRole('timer')).toHaveText('—:—')
+  })
+}
+
+test('standalone manifest, icons, scoped service worker and offline navigation on the repository subpath', async ({ context, page, request }) => {
+  await mockData(context)
+  await page.goto('.')
+  await expect(page.getByRole('link', { name: '出門倒數首頁' })).toBeVisible()
+  const manifest = await request.get('manifest.webmanifest')
+  expect(manifest.ok()).toBeTruthy()
+  const metadata = await manifest.json()
+  expect(metadata).toMatchObject({ scope: './', start_url: './', display: 'standalone' })
+  for (const icon of metadata.icons) expect((await request.get(icon.src)).ok()).toBeTruthy()
+  expect((await request.get('apple-touch-icon.png')).ok()).toBeTruthy()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '')).toMatch(/\/HK-Bus-LeaveNow\/sw\.js$/)
+  await page.reload()
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  await expect(page.getByRole('heading', { name: '選擇路線' })).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('目前離線，到站預報暫停更新。')).toBeVisible()
+  await expect(page.getByText('往 尖沙咀碼頭').first()).toBeVisible()
+  await navigation(page).getByRole('link', { name: '常用' }).click()
+  await expect(page.getByRole('heading', { name: '常用路線' })).toBeVisible()
+})
+
+test('live browser: upstream catalogue, KMB ETA and Valhalla pedestrian geometry', async ({ context, page }) => {
+  test.skip(process.env.HK_LIVE !== '1', 'Live verification is opt-in to respect public API limits.')
+  await context.route(mapTiles, route => route.abort())
+  await page.addInitScript(({ routeKey, trip, station, origin }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 13]) },
+      manualOrigin: origin, theme: 'dark', favourites: [],
+    }))
+  }, { routeKey, trip: defaultTrip, station, origin: publicOrigin })
+  const walkResponse = page.waitForResponse(response => response.url().startsWith('https://valhalla1.openstreetmap.de/route?'))
+  const etaResponse = page.waitForResponse(response => response.url().startsWith('https://data.etabus.gov.hk/v1/transport/kmb/eta/'))
+  await page.goto('.')
+  await expect(page.getByText(/拔萃男書院/).first()).toBeVisible({ timeout: 18_000 })
+  await expect(page.getByText(/步行路線 · [\d.]+ 米 · \d+ 分鐘/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.leaflet-overlay-pane path').first()).toBeVisible()
+  const [pedestrian, kmb] = await Promise.all([walkResponse, etaResponse])
+  expect(pedestrian.ok()).toBeTruthy()
+  expect(kmb.ok()).toBeTruthy()
+  const walkData = await pedestrian.json()
+  const etaData = await kmb.json()
+  expect(walkData.trip.summary.time).toBeGreaterThan(0)
+  expect(Array.isArray(etaData.data)).toBeTruthy()
+  await expect(page.getByText(/更新 \d{2}:\d{2}/)).toBeVisible()
+  console.log('Live browser walker:', walkData.trip.summary.length, 'km,', walkData.trip.summary.time, 'seconds; KMB timestamp:', etaData.generated_timestamp, 'rows:', etaData.data.length)
+})

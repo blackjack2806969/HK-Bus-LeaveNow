@@ -1,7 +1,8 @@
 <div align="center">
   <img src="public/icon-mint-192.png" alt="留多陣圖示" width="96">
   <h1>留多陣 · LeaveNow HK</h1>
-  <p><strong>留多陣，唔使咁早出門。</strong></p>
+  <p><strong>留多陣，唔使咁早出門。</strong><br>
+  Stay a little longer. Know when to leave.</p>
   <p><strong>廣東話（香港）</strong> · <a href="README.en.md">English</a></p>
   <a href="https://blackjack2806969.github.io/HK-Bus-LeaveNow/"><strong>開啟留多陣</strong></a>
   &nbsp;·&nbsp;

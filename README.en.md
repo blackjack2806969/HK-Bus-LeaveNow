@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/icon-mint-192.png" alt="LeaveNow HK app icon" width="96">
   <h1>留多陣 · LeaveNow HK</h1>
-  <p><strong>Know when to leave — and which side of the bus to sit on.</strong></p>
+  <p><strong>Stay a little longer. Know when to leave.</strong></p>
   <p><a href="README.md">廣東話（香港）</a> · <strong>English</strong></p>
   <a href="https://blackjack2806969.github.io/HK-Bus-LeaveNow/"><strong>Open web app</strong></a>
   &nbsp;·&nbsp;

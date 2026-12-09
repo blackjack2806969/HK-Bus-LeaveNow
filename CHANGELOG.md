@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+
+- Filter nearby and searched routes by bus, minibus, or all operators, and remember the selection.
+
 ## 1.1.7
 
 - Use 「仲可以留多」 for the remaining countdown duration.

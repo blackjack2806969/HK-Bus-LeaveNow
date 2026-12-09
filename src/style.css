@@ -151,6 +151,7 @@ main { padding-bottom: calc(89px + env(safe-area-inset-bottom)); }
 .segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 3px; border: 1px solid var(--edge); border-radius: 13px; background: var(--card); }
 .segmented button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 43px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: .87rem; }
 .segmented button.active { color: var(--accent); background: var(--soft); font-weight: 700; }
+.segmented.route-categories { grid-template-columns: repeat(3, 1fr); }
 .route-row, .favourite-route { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 9px 10px; border: 0; background: transparent; text-align: start; }
 .route-row + .route-row { border-top: 1px solid var(--edge); }
 .route-row:hover, .route-row[aria-pressed="true"] { background: var(--soft); }

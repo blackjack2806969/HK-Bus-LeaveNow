@@ -114,6 +114,53 @@ test('mobile search, direction, automatic walking, buffer, saved favourite and f
   await expect(page).toHaveURL(/#countdown$/)
 })
 
+test('route category filters nearby and search results and survives reload', async ({ context, page }) => {
+  await mockData(context)
+  const sharedNumber = fixtureDb.routeList['1+1+CHUK YUEN ESTATE+STAR FERRY']
+  await context.route(catalogueUrl, route => route.fulfill({ json: {
+    ...fixtureDb,
+    routeList: {
+      ...fixtureDb.routeList,
+      minibus: { ...sharedNumber, co: ['gmb'], gtfsId: '2000001', bound: { gmb: 'O' },
+        stops: { gmb: sharedNumber.stops.kmb } },
+    },
+  } }))
+  await page.goto('.')
+  await expect(page.getByText('位置已鎖定')).toBeVisible()
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  const group = page.getByRole('group', { name: '交通工具' })
+  const bus = group.getByRole('button', { name: '巴士', exact: true })
+  const minibus = group.getByRole('button', { name: '小巴', exact: true })
+  const all = group.getByRole('button', { name: '全部', exact: true })
+  const rows = page.locator('.route-row')
+  const count = page.locator('.section-heading > span')
+  await expect(bus).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: '附近車站路線' })).toBeVisible()
+  await expect(rows).toHaveCount(3)
+  await expect(count).toHaveText('3 條')
+  await minibus.click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('專線小巴')
+  await expect(count).toHaveText('1 條')
+  await all.click()
+  await expect(rows).toHaveCount(4)
+  const query = page.getByRole('searchbox')
+  await query.fill('1')
+  await expect(count).toHaveText('5 條')
+  await bus.click()
+  await expect(query).toHaveValue('1')
+  await expect(count).toHaveText('4 條')
+  await expect(rows.filter({ hasText: '服務類別 2' })).toHaveCount(1)
+  await minibus.click()
+  await expect(query).toHaveValue('1')
+  await expect(count).toHaveText('1 條')
+  await expect(rows.first()).toContainText('專線小巴')
+  await page.reload()
+  await expect(minibus).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('專線小巴')
+})
+
 test('manual departure offers the next reachable bus and tapping a compatible marker locks it', async ({ context, page }) => {
   await mockData(context)
   await page.goto('.')

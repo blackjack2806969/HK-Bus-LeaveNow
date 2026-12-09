@@ -260,16 +260,17 @@ test('idle pause survives foreground and resume refreshes ETA without another wa
     } })
   })
   await page.clock.install()
-  await page.addInitScript(({ routeKey, trip, station }) => {
+  await page.addInitScript(({ routeKey, trip, station, publicOrigin }) => {
     localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
       trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
-      manualOrigin: null, theme: 'dark', favourites: [],
+      manualOrigin: publicOrigin, theme: 'dark', favourites: [],
     }))
-  }, { routeKey, trip: defaultTrip, station })
+  }, { routeKey, trip: defaultTrip, station, publicOrigin })
   await page.goto('.')
   const resume = page.getByRole('button', { name: '繼續更新', exact: true })
   const timer = page.getByRole('timer')
   await expect(timer).toHaveText(/^\d{2}:\d{2}$/)
+  await page.waitForLoadState('networkidle')
   const walking = requests.walk
   expect(walking).toBe(1)
 

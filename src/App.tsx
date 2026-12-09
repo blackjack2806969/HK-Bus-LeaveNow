@@ -33,9 +33,10 @@ export default function App() {
   const geo = useOrigin(prefs.manualOrigin)
   const routes = useMemo(() => db ? routeCatalogue(db) : [], [db])
   const item = routes.find(route => route.key === trip.routeKey)
-  const stops = useMemo(() => db && item ? routeStops(item, db.stopList).filter(stop =>
+  const journeyStops = useMemo(() => db && item ? routeStops(item, db.stopList) : noStops, [db, item])
+  const stops = useMemo(() => item ? journeyStops.filter(stop =>
     stop.seq < item.route.stops[item.company].length - 1 || item.route.stops[item.company].length === 1,
-  ) : noStops, [db, item])
+  ) : noStops, [journeyStops, item])
   const plan = useStopPlan(stops, geo.origin, trip)
   const sortedStops = useMemo(() => geo.origin
     ? nearbyStops(stops, geo.origin) : stops.map(stop => ({ stop, metres: null })), [stops, geo.origin])
@@ -116,7 +117,7 @@ export default function App() {
       {page === 'countdown' && <>
         {savedRouteMissing && <div className="notice"><CircleAlert size={16} /> 上次選擇嘅路線已更新，請重新選擇。</div>}
         <Countdown key={JSON.stringify([trip.routeKey, plan.stop && stopKey(plan.stop), tripRevision])} item={item}
-          trip={trip} plan={plan} stops={stops} origin={geo.origin} location={geo.origin} online={online} catalogue={routes}
+          trip={trip} plan={plan} stops={stops} journeyStops={journeyStops} origin={geo.origin} location={geo.origin} online={online} catalogue={routes}
           openRoutes={() => open('routes')} openLocation={() => setPanel('location')} openSettings={() => setPanel('settings')}
           openStops={() => setPanel('stops')} expandMap={() => setPanel('map')} lockStop={lockStop} patchTrip={patchTrip}
           save={() => { setLabel(''); setPanel('save') }} loadingCatalogue={!db && !catalogueError} catalogueError={catalogueError} />

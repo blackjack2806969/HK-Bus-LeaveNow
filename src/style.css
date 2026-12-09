@@ -200,3 +200,38 @@ main { padding-bottom: calc(89px + env(safe-area-inset-bottom)); }
   .countdown-card { padding-inline: 7px; }
   .buffer button { width: 37px; }
 }
+
+.shade-summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; cursor: pointer; list-style: none; border-radius: inherit; font-size: .82rem; }
+.shade-summary::-webkit-details-marker { display: none; }
+.shade-summary > span { display: flex; align-items: center; gap: 7px; }
+.shade-summary > span svg { color: var(--warn); }
+.shade-summary strong { margin-left: auto; color: var(--accent); text-align: right; }
+.shade-chevron { color: var(--muted); }
+.shade-card[open] .shade-chevron { transform: rotate(180deg); }
+.shade-card[open] .shade-summary { border-bottom: 1px solid var(--edge); border-radius: 0; }
+.shade-body { display: grid; gap: 9px; padding: 12px; font-size: .8rem; }
+.shade-stop { display: flex; align-items: center; gap: 10px; }
+.shade-stop select { min-width: 0; flex: 1; min-height: 44px; padding-inline: 8px; color: var(--text); background: var(--raised); border: 1px solid var(--edge); border-radius: 8px; }
+.shade-range, .shade-limit { color: var(--muted); line-height: 1.5; }
+.shade-diagram { display: flex; justify-content: center; gap: clamp(12px, 9vw, 48px); padding: 8px; background: var(--raised); border-radius: 10px; }
+.shade-bus, .shade-sun { display: grid; justify-items: center; align-content: center; gap: 3px; color: var(--muted); font-size: .73rem; }
+.shade-bus svg { width: 80px; }
+.shade-sun svg { max-width: 75px; color: var(--warn); }
+.shade-bus-shell, .shade-compass { stroke: var(--muted); fill: none; stroke-width: 1.2; }
+.shade-seat { fill: var(--edge); stroke: var(--muted); stroke-width: 1; }
+.shade-seat.preferred { fill: var(--soft); stroke: var(--accent); }
+.shade-seat.exposed { fill: color-mix(in srgb, var(--warn) 24%, var(--raised)); stroke: var(--warn); }
+.shade-forward, .shade-sun-ray { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.shade-sun-ray { stroke: var(--warn); }
+.shade-sun-ray circle { fill: var(--warn); }
+.shade-shares { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.shade-shares small { grid-column: 1 / -1; }
+.shade-track { display: flex; height: 12px; gap: 2px; margin-block: 6px; }
+.shade-track span { flex-basis: 0; min-width: 1px; border-radius: 2px; }
+.shade-legend { display: flex; flex-wrap: wrap; gap: 4px 11px; font-size: .72rem; color: var(--muted); }
+.shade-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.shade-legend i { width: 9px; height: 9px; display: inline-block; border-radius: 2px; }
+.shade-left { background: var(--warn); }
+.shade-right { background: repeating-linear-gradient(135deg, var(--warn) 0 3px, var(--raised) 3px 5px); }
+.shade-even { background: var(--muted); }
+.shade-night { background: var(--edge); outline: 1px dashed var(--muted); outline-offset: -1px; }

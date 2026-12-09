@@ -5,6 +5,7 @@ import { bufferValue, etaIsStale, leaveIn, MINUTE, nearbyStops, recommend, stopK
 import type { BusRoute, Departure, Point, Stop, Trip } from './model'
 import { TransportMap } from './Map'
 import { RouteDetail } from './Routes'
+import { ShadeCard } from './ShadeCard'
 import { useEta, useStopPlan } from './state'
 
 const timeFormat = new Intl.DateTimeFormat('zh-HK', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Hong_Kong' })
@@ -28,11 +29,12 @@ function useClock() {
 
 type Plan = ReturnType<typeof useStopPlan>
 
-export function Countdown({ item, trip, plan, stops, origin, location, online, catalogue, openRoutes, openLocation, openSettings, openStops, expandMap, lockStop, patchTrip, save, loadingCatalogue, catalogueError }: {
+export function Countdown({ item, trip, plan, stops, journeyStops, origin, location, online, catalogue, openRoutes, openLocation, openSettings, openStops, expandMap, lockStop, patchTrip, save, loadingCatalogue, catalogueError }: {
   item?: BusRoute
   trip: Trip
   plan: Plan
   stops: Stop[]
+  journeyStops: Stop[]
   origin: Point | null
   location: Point | null
   online: boolean
@@ -151,6 +153,9 @@ export function Countdown({ item, trip, plan, stops, origin, location, online, c
         </div></div>
       </div>
     </div>
+
+    {item && stop && <ShadeCard item={item} boarding={stop} stops={journeyStops}
+      departure={target && target.arrival >= now ? target : undefined} />}
 
     {item && <div className="departures">
       <div className="section-heading"><h2>即將到站</h2><div>

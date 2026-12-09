@@ -26,7 +26,7 @@ function line(points: number[][]) {
   }).join('')).join('')
 }
 
-async function mockData(context: BrowserContext, options: { denied?: boolean; walkFails?: boolean; old?: boolean; empty?: boolean } = {}) {
+async function mockData(context: BrowserContext, options: { denied?: boolean; walkFails?: boolean; old?: boolean; empty?: boolean; now?: number } = {}) {
   if (!options.denied) {
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: publicOrigin.lat, longitude: publicOrigin.lng, accuracy: 12 })
@@ -48,7 +48,7 @@ async function mockData(context: BrowserContext, options: { denied?: boolean; wa
     await route.fulfill({ json: { trip: { summary: { time: isWinner ? 300 : 390, length: isWinner ? .32 : .51 }, legs: [{ shape }] } } })
   })
   let batch = 0
-  const now = Date.now()
+  const now = options.now ?? Date.now()
   await context.route(kmb, async route => {
     const id = new URL(route.request().url()).pathname.split('/')[5]
     const seq = id === 'KNIGHT' ? 1 : id === 'MOKO' ? 3 : 2
@@ -134,6 +134,74 @@ test('manual departure offers the next reachable bus and tapping a compatible ma
   await page.getByRole('button', { name: /上車站/ }).click()
   await page.getByRole('button', { name: '自動選站' }).click()
   await expect(page.getByText('上車站 · 自動選站')).toBeVisible()
+})
+
+test('shade is collapsed by default, works in both themes, and uses zero additional requests', async ({ context, page }) => {
+  const morning = Date.parse('2026-03-20T00:00:00Z')
+  await mockData(context, { now: morning })
+  await page.clock.setFixedTime(morning)
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    if (!localStorage.getItem('hk-bus-leavenow:v1')) {
+      localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+        trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
+        manualOrigin: null, theme: 'system', favourites: [],
+      }))
+    }
+  }, { routeKey, trip: defaultTrip, station })
+  await page.goto('.')
+  const card = page.locator('.shade-card')
+  const toggle = card.locator('summary')
+  const range = card.locator('.shade-range').first()
+  const alighting = card.getByLabel('落車站')
+  await expect(page.getByRole('timer')).toHaveText('08:00')
+  await expect(toggle).toContainText('建議坐右邊')
+  await expect(card).not.toHaveAttribute('open')
+  await expect(alighting).toBeHidden()
+  await page.waitForLoadState('networkidle')
+  const requests: string[] = []
+  const track = (request: { url(): string }) => requests.push(request.url())
+  context.on('request', track)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await screenshot(page, 'shade-collapsed-dark')
+  await toggle.click()
+  await expect(range).toHaveText('預測範圍：上車站至總站')
+  await expect(card.getByRole('img', { name: /巴士座位示意圖/ })).toBeVisible()
+  await expect(card.locator('.shade-shares')).toContainText('%')
+  await expect(alighting.locator('option')).toHaveCount(2)
+  await expect(card.getByText('右邊較曬', { exact: true })).toBeVisible()
+  if (capture) {
+    await card.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    await card.screenshot({ path: 'docs/shade-expanded-dark.png', scale: 'css' })
+  }
+  await alighting.selectOption({ label: '第 3 站 · 協和小學，MOKO' })
+  await expect(range).toHaveText('預測範圍：上車站至協和小學，MOKO')
+  await toggle.click()
+  await expect(alighting).toBeHidden()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await toggle.scrollIntoViewIfNeeded()
+  await screenshot(page, 'shade-collapsed-light')
+  await toggle.press('Enter')
+  await expect(alighting).toBeVisible()
+  if (capture) {
+    await card.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    await card.screenshot({ path: 'docs/shade-expanded-light.png', scale: 'css' })
+  }
+  await page.waitForLoadState('networkidle')
+  expect(requests).toEqual([])
+  context.off('request', track)
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await page.reload()
+  await expect(toggle).toContainText('避曬建議')
+  await expect(card).not.toHaveAttribute('open')
+  await toggle.click()
+  await expect(range).toHaveText('預測範圍：上車站至協和小學，MOKO')
+  await page.getByRole('button', { name: /上車站/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /勵德街/ }).click()
+  await expect(card).not.toHaveAttribute('open')
+  await toggle.click()
+  await expect(range).toHaveText('預測範圍：上車站至總站')
 })
 
 test('locks GPS for the session and routes again only after explicit relocation', async ({ context, page }) => {

@@ -23,6 +23,16 @@ The screenshots use controlled ETA and walking-time fixtures for a public Hong K
 - **常用** · 儲存路線、方向、車站、步速、手動步行時間同緩衝。重新開啟時更新 ETA。
 - **設定** · 慢行 3、一般 4.5、快行 5.5 公里／小時，或輸入自訂步速。可輸入手動步行時間同切換外觀。
 
+### 避曬建議
+
+倒數下方會顯示建議坐邊一邊。撳開可以睇座位示意、陽光方向、沿途日照同落車站選項。預設預測至總站；揀咗落車站後，設定會喺同一路線同上車站再次使用。
+
+The calculation runs locally from the selected departure ETA. A shift of at least one minute recalculates the journey, as does changing the departure or stop selection. Stop-to-stop bearings approximate road geometry. Each leg is sampled at its midpoint and timed at 18 km/h along the stop chord plus 25 seconds per leg. When the catalogue provides a whole-route journey time and complete coordinates, the leg weights are scaled to that total.
+
+SunCalc 2 uses north-based clockwise compass degrees. The model projects sunlight onto the bus's left and right sides and weights it by estimated travel time. Percentages are shares of the combined estimated side exposure, rounded to five-point steps. Weak side exposure, such as sun directly ahead or behind, yields no percentages. Missing coordinates in the requested range can make the estimate unavailable. The model cannot account for buildings, clouds, road bends between stops or window tint. It uses the existing data and makes no network requests.
+
+Screenshots · [Collapsed](docs/shade-collapsed-dark.png) · [Expanded](docs/shade-expanded-dark.png)
+
 ### 加入主畫面
 
 - **Android Chrome** · 開啟網站，撳瀏覽器選單 ⋮，揀「安裝應用程式」或「加到主畫面」。
@@ -81,5 +91,7 @@ The intended recurring operating cost is **HK$0** for a public GitHub Pages repo
 ## Acknowledgements and license
 
 Thanks to [HK Independent Bus ETA](https://github.com/hkbus/hk-independent-bus-eta), [HK Bus ETA](https://github.com/hkbus/hk-bus-eta), and [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) for the Hong Kong route data and provider integration references. This is an independently implemented UI. It uses the GPL-3.0-only `hk-bus-eta` library and fetches the catalogue from the separate upstream data service. [Valhalla](https://github.com/valhalla/valhalla) is MIT licensed and accessed through the public service. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL. Map controls use [Leaflet](https://leafletjs.com/).
+
+Solar positions use [SunCalc](https://github.com/mourner/suncalc) by Volodymyr Agafonkin under the [BSD 2-Clause license](public/licenses/suncalc.txt). See the [changelog](CHANGELOG.md) for version history.
 
 Application source and original app icon are licensed under [GPL-3.0-only](LICENSE).

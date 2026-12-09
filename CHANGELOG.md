@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.1.0
+
+- Added an expandable 避曬建議 card under the countdown with a seat recommendation, a sun-direction diagram and a time-weighted exposure timeline.
+- Added optional downstream alighting-stop selection. The app remembers the selection for the matching boarding route and stop on this device.
+- Predictions use the selected ETA, ordered stop coordinates and SunCalc in the browser. The feature adds zero network requests.
+
+## 1.0.1
+
+- Locked the GPS origin for each session and added explicit relocation.
+- Kept ETA updates independent of walking-route requests.
+
+## 1.0.0
+
+- Released the mobile departure countdown, route search, favourites, walking routes and PWA.

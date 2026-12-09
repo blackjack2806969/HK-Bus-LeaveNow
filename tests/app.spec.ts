@@ -241,6 +241,68 @@ test('277X shade defaults to the selected direction’s terminal in stop order',
   await expect(card.locator('.shade-range').first()).toHaveText('預測範圍：上車站至聯和墟總站')
 })
 
+test('idle pause survives foreground and resume refreshes ETA without another walk', async ({ context, page }) => {
+  await mockData(context)
+  const requests = { eta: 0, walk: 0 }
+  page.on('request', request => {
+    const host = new URL(request.url()).hostname
+    if (host === 'data.etabus.gov.hk') requests.eta++
+    if (host === 'valhalla1.openstreetmap.de') requests.walk++
+  })
+  const arrival = new Date(Date.now() + 90 * MINUTE).toISOString()
+  await context.route(kmb, async route => {
+    const now = await page.evaluate(() => Date.now())
+    const timestamp = new Date(now).toISOString()
+    await route.fulfill({ json: {
+      generated_timestamp: timestamp,
+      data: [{ route: '1', dir: 'O', seq: 2, service_type: 1,
+        eta: arrival, data_timestamp: timestamp }],
+    } })
+  })
+  await page.clock.install()
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
+      manualOrigin: null, theme: 'dark', favourites: [],
+    }))
+  }, { routeKey, trip: defaultTrip, station })
+  await page.goto('.')
+  const resume = page.getByRole('button', { name: '繼續更新', exact: true })
+  const timer = page.getByRole('timer')
+  await expect(timer).toHaveText(/^\d{2}:\d{2}$/)
+  const walking = requests.walk
+  expect(walking).toBe(1)
+
+  await page.clock.fastForward(29 * MINUTE)
+  await expect.poll(() => requests.eta).toBeGreaterThan(1)
+  await page.getByRole('button', { name: '增加緩衝時間' }).click()
+  await page.clock.fastForward(2 * MINUTE)
+  await expect(resume).toBeHidden()
+  await expect(timer).toHaveText(/^\d{2}:\d{2}$/)
+
+  await page.clock.fastForward(29 * MINUTE)
+  await expect(page.getByText('長時間未有操作，已暫停更新。')).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  await expect(page.getByText(/舊資料/)).toBeVisible()
+  const pausedCount = requests.eta
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.fastForward(3 * MINUTE)
+  await page.getByRole('button', { name: '增加緩衝時間' }).click()
+  await expect(resume).toBeVisible()
+  expect(requests.eta).toBe(pausedCount)
+
+  await resume.click()
+  await expect.poll(() => requests.eta).toBe(pausedCount + 1)
+  await expect(timer).toHaveText(/^\d{2}:\d{2}$/)
+  await expect(resume).toBeHidden()
+  expect(requests.walk).toBe(walking)
+})
+
 test('locks GPS for the session and routes again only after explicit relocation', async ({ context, page }) => {
   const etaRequests = await mockData(context)
   const origins: { lat: number; lon: number }[] = []

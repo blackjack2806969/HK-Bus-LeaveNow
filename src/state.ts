@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchEtaDb, type EtaDb } from 'hk-bus-eta'
 import { fetchBusEta } from './eta'
 import { automaticCandidates, matchDepartures, stopKey, usableDepartures } from './model'
@@ -118,6 +118,44 @@ export function useStopPlan(stops: Stop[], origin: Point | null, trip: Trip) {
   return { ...plan, locked, retry: () => setRetry(retry + 1) }
 }
 
+const ETA_IDLE_MS = 30 * 60_000
+
+export function useEtaIdle() {
+  const deadline = useRef(Date.now() + ETA_IDLE_MS)
+  const [paused, setPaused] = useState(false)
+  const [resumedAt, setResumedAt] = useState(0)
+  const isIdle = useCallback(() => Date.now() >= deadline.current, [])
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    function check() {
+      clearTimeout(timer)
+      if (isIdle()) setPaused(true)
+      else timer = setTimeout(check, deadline.current - Date.now())
+    }
+    function interact(event: Event) {
+      if (!event.isTrusted || isIdle()) return
+      deadline.current = Date.now() + ETA_IDLE_MS
+      check()
+    }
+    const events = ['pointerdown', 'click', 'keydown', 'input', 'wheel']
+    for (const event of events) document.addEventListener(event, interact, { capture: true, passive: true })
+    document.addEventListener('visibilitychange', check)
+    check()
+    return () => {
+      clearTimeout(timer)
+      for (const event of events) document.removeEventListener(event, interact, true)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [isIdle, resumedAt])
+
+  return { paused, resumedAt, isIdle, resume: () => {
+    const now = Date.now()
+    deadline.current = now + ETA_IDLE_MS
+    setResumedAt(now)
+    setPaused(false)
+  } }
+}
+
 type EtaState = {
   key: string
   departures: Departure[]
@@ -129,30 +167,31 @@ type EtaState = {
 }
 const initialEta: EtaState = { key: '', departures: [], updatedAt: null, sourceTime: null, error: false, loading: true }
 
-export function useEta(route: BusRoute | undefined, stop: Stop | undefined, blocked: boolean) {
+export function useEta(route: BusRoute | undefined, stop: Stop | undefined, blocked: boolean, paused: boolean, isIdle: () => boolean) {
   const [eta, setEta] = useState(initialEta)
   const refreshRef = useRef<() => void>(() => undefined)
   const epoch = useRef(0)
+  const retryLimit = useRef<{ key: string; until: number } | undefined>(undefined)
   const key = route && stop && !blocked ? JSON.stringify([route.key, stopKey(stop)]) : ''
   useEffect(() => {
-    if (!route || !stop || !key) return
+    if (!route || !stop || !key || paused) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
     let controller: AbortController | undefined
-    let earliest = 0
+    let cooldown = retryLimit.current?.key === key ? retryLimit.current.until : 0
+    let earliest = cooldown
     let interval = 30_000
     let lastAttempt = 0
-    let cooldown = 0
 
     function schedule() {
       clearTimeout(timer)
-      if (active && !document.hidden && navigator.onLine) {
+      if (active && !isIdle() && !document.hidden && navigator.onLine) {
         timer = setTimeout(update, Math.max(100, earliest - Date.now()))
       }
     }
 
     async function update() {
-      if (!active || document.hidden || !navigator.onLine || controller) return
+      if (!active || isIdle() || document.hidden || !navigator.onLine || controller) return
       if (Date.now() < earliest) {
         schedule()
         return
@@ -164,7 +203,7 @@ export function useEta(route: BusRoute | undefined, stop: Stop | undefined, bloc
       const timeout = setTimeout(() => current.abort(), 10_000)
       try {
         const result = await fetchBusEta(route!, stop!, current.signal)
-        if (!active) return
+        if (!active || isIdle()) return
         const now = Date.now()
         const rows = usableDepartures(result.rows, now)
         interval = result.refreshMs ?? 30_000
@@ -179,8 +218,9 @@ export function useEta(route: BusRoute | undefined, stop: Stop | undefined, bloc
           note: result.note,
         }))
       } catch (error) {
-        if (!active) return
+        if (!active || isIdle()) return
         cooldown = Date.now() + ((error as { retryMs?: number }).retryMs ?? 0)
+        retryLimit.current = { key, until: cooldown }
         earliest = Math.max(Date.now() + interval, cooldown)
         setEta(previous => ({ ...(previous.key === key ? previous : initialEta), key, error: true, loading: false }))
       } finally {
@@ -211,6 +251,6 @@ export function useEta(route: BusRoute | undefined, stop: Stop | undefined, bloc
       window.removeEventListener('online', foreground)
       refreshRef.current = () => undefined
     }
-  }, [key, route, stop])
+  }, [key, route, stop, paused, isIdle])
   return { ...(eta.key === key ? eta : initialEta), refresh: () => refreshRef.current() }
 }

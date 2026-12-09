@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+
+- Pause ETA polling after 30 minutes of inactivity and fetch fresh ETA on explicit resume.
 ## 1.1.1
 
 - Show the selected direction’s destination stop as the default alighting stop.

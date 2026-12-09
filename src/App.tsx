@@ -6,7 +6,7 @@ import { nearbyStops, operators, readPreferences, routeCatalogue, routeStops, sa
 import type { BusRoute, Favourite, Point, Stop, Trip } from './model'
 import { RouteDetail, Routes } from './Routes'
 import { LocationOptions, Modal, Settings } from './Settings'
-import { useCatalogue, useNetwork, useOrigin, useStopPlan } from './state'
+import { useCatalogue, useEtaIdle, useNetwork, useOrigin, useStopPlan } from './state'
 import { routingEnabled } from './walking'
 
 type Page = 'countdown' | 'routes' | 'favourites'
@@ -30,6 +30,7 @@ export default function App() {
   const { trip } = prefs
   const { db, error: catalogueError, retry } = useCatalogue()
   const online = useNetwork()
+  const etaIdle = useEtaIdle()
   const geo = useOrigin(prefs.manualOrigin)
   const routes = useMemo(() => db ? routeCatalogue(db) : [], [db])
   const item = routes.find(route => route.key === trip.routeKey)
@@ -117,7 +118,7 @@ export default function App() {
       {page === 'countdown' && <>
         {savedRouteMissing && <div className="notice"><CircleAlert size={16} /> 上次選擇嘅路線已更新，請重新選擇。</div>}
         <Countdown key={JSON.stringify([trip.routeKey, plan.stop && stopKey(plan.stop), tripRevision])} item={item}
-          trip={trip} plan={plan} stops={stops} journeyStops={journeyStops} origin={geo.origin} location={geo.origin} online={online} catalogue={routes}
+          trip={trip} plan={plan} stops={stops} journeyStops={journeyStops} origin={geo.origin} location={geo.origin} online={online} etaIdle={etaIdle} catalogue={routes}
           openRoutes={() => open('routes')} openLocation={() => setPanel('location')} openSettings={() => setPanel('settings')}
           openStops={() => setPanel('stops')} expandMap={() => setPanel('map')} lockStop={lockStop} patchTrip={patchTrip}
           save={() => { setLabel(''); setPanel('save') }} loadingCatalogue={!db && !catalogueError} catalogueError={catalogueError} />

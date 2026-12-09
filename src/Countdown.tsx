@@ -6,7 +6,7 @@ import type { BusRoute, Departure, Point, Stop, Trip } from './model'
 import { TransportMap } from './Map'
 import { RouteDetail } from './Routes'
 import { ShadeCard } from './ShadeCard'
-import { useEta, useStopPlan } from './state'
+import { useEta, useEtaIdle, useStopPlan } from './state'
 
 const timeFormat = new Intl.DateTimeFormat('zh-HK', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Hong_Kong' })
 const formatTime = (value: number) => timeFormat.format(value)
@@ -29,7 +29,7 @@ function useClock() {
 
 type Plan = ReturnType<typeof useStopPlan>
 
-export function Countdown({ item, trip, plan, stops, journeyStops, origin, location, online, catalogue, openRoutes, openLocation, openSettings, openStops, expandMap, lockStop, patchTrip, save, loadingCatalogue, catalogueError }: {
+export function Countdown({ item, trip, plan, stops, journeyStops, origin, location, online, etaIdle, catalogue, openRoutes, openLocation, openSettings, openStops, expandMap, lockStop, patchTrip, save, loadingCatalogue, catalogueError }: {
   item?: BusRoute
   trip: Trip
   plan: Plan
@@ -38,6 +38,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
   origin: Point | null
   location: Point | null
   online: boolean
+  etaIdle: ReturnType<typeof useEtaIdle>
   catalogue: BusRoute[]
   openRoutes: () => void
   openLocation: () => void
@@ -54,11 +55,13 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
   const nearby = useMemo(() => origin ? nearbyStops(stops, origin).filter(entry => entry.metres <= 800).slice(0, 10).map(entry => entry.stop) : [], [stops, origin])
   const markers = useMemo(() => stop && !nearby.some(entry => stopKey(entry) === stopKey(stop)) ? [stop, ...nearby] : nearby, [nearby, stop])
   const blocked = useMemo(() => !!item && !!stop && ctbVariantIsAmbiguous(item, stop, catalogue), [item, stop, catalogue])
-  const eta = useEta(item, stop, blocked)
+  const { paused, resumedAt, isIdle, resume } = etaIdle
+  const eta = useEta(item, stop, blocked, paused, isIdle)
   const now = useClock()
   const [selection, setSelection] = useState<Departure>()
   const [manual, setManual] = useState(false)
-  const stale = etaIsStale(eta.updatedAt, now, online) || etaIsStale(eta.sourceTime, now, online)
+  const awaitingResume = eta.updatedAt !== null && eta.updatedAt < resumedAt && !eta.error
+  const stale = paused || awaitingResume || etaIsStale(eta.updatedAt, now, online) || etaIsStale(eta.sourceTime, now, online)
   const current = online && !blocked && !stale && !eta.error && !eta.loading
   const walkSeconds = trip.walkOverride === null ? walk?.seconds ?? null : trip.walkOverride * 60
   const upcoming = eta.departures.filter(departure => departure.arrival >= now - MINUTE)
@@ -77,6 +80,8 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
   const status = !item ? '揀條路線先' :
     !stop && plan.routing === 'loading' ? '計算步行路線…' :
     !stop ? '請選擇車站' :
+    paused ? '已暫停更新' :
+    awaitingResume && online ? '更新到站預報…' :
     blocked || !online || eta.error || stale ? 'ETA 資料未能更新' :
     eta.loading ? '更新到站預報…' :
     lostSelection ? '呢班車暫時冇預報' :
@@ -127,8 +132,14 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
       {!location && <button className="location-link" onClick={openLocation}><MapPin size={15} /> 設定出發位置 <ChevronRight size={16} /></button>}
     </div>
 
+    {paused && <div className="notice"><span role="status">長時間未有操作，已暫停更新。</span>
+      <button className="secondary" type="button" onClick={() => {
+        if (selection && selection.arrival < now) setSelection(undefined)
+        resume()
+      }}>繼續更新</button>
+    </div>}
     <div className={'countdown-card card' + (warning ? ' warning' : '')}>
-      <div className="countdown-head"><span><Timer size={16} /> 幾時出門</span>{eta.updatedAt && <small className="timemark"><span />{stale || eta.error ? '上次' : '更新'} {formatTime(eta.updatedAt)}</small>}</div>
+      <div className="countdown-head"><span><Timer size={16} /> 幾時出門</span>{eta.updatedAt && <small className="timemark"><span />{paused ? '舊資料' : stale || eta.error ? '上次' : '更新'} {formatTime(eta.updatedAt)}</small>}</div>
       <div className="countdown-dial">
         <svg className="dial-progress" viewBox="0 0 200 200" aria-hidden="true">
           <circle className="dial-track" cx="100" cy="100" r="94" />
@@ -160,7 +171,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
     {item && <div className="departures">
       <div className="section-heading"><h2>即將到站</h2><div>
         <button type="button" className="text-button" onClick={save}><Bookmark size={16} /> 儲存常用</button>
-        {stop && !blocked && <button type="button" className="icon-action" aria-label="更新到站預報" onClick={eta.refresh}><RefreshCw size={17} /></button>}
+        {stop && !blocked && !paused && <button type="button" className="icon-action" aria-label="更新到站預報" onClick={eta.refresh}><RefreshCw size={17} /></button>}
       </div></div>
       {!!upcoming.length && <div className="card departures-list">
         {upcoming.map(departure => {

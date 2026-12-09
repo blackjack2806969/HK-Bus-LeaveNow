@@ -221,6 +221,8 @@ HK_LIVE=1 npm run test:browser -- --grep 'live browser'
 
 ## 鳴謝同授權
 
+特別鳴謝 [見光死（Shade Chaser）](https://apps.apple.com/hk/app/id6799212924) 嘅開發者，為留多陣嘅巴士避曬建議功能帶來靈感。留多陣嘅避曬功能採用獨立實作。
+
 多謝 [HK Independent Bus ETA](https://github.com/hkbus/hk-independent-bus-eta)、[HK Bus ETA](https://github.com/hkbus/hk-bus-eta) 同 [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) 提供香港路線資料同營辦商整合參考。介面係獨立開發，使用 GPL-3.0-only 授權嘅 `hk-bus-eta` library 同獨立上游路線資料服務。
 
 - [Valhalla](https://github.com/valhalla/valhalla)：MIT 授權 routing engine，透過公共服務使用。

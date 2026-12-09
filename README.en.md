@@ -219,6 +219,8 @@ Operators may supply timetabled estimates with identifying remarks. KMB, Citybus
 
 ## Acknowledgements & license
 
+Special thanks to the developer of [Shade Chaser (見光死)](https://apps.apple.com/hk/app/id6799212924) for inspiring LeaveNow HK's bus sun-side seating recommendation. LeaveNow HK's shade feature is independently implemented.
+
 Thanks to [HK Independent Bus ETA](https://github.com/hkbus/hk-independent-bus-eta), [HK Bus ETA](https://github.com/hkbus/hk-bus-eta) and [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) for Hong Kong route data and provider integration references. The UI is independently implemented and uses the GPL-3.0-only `hk-bus-eta` library and its separate upstream catalogue service.
 
 - [Valhalla](https://github.com/valhalla/valhalla) — MIT-licensed routing engine, accessed through its public service.

@@ -164,7 +164,7 @@ test('shade is collapsed by default, works in both themes, and uses zero additio
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await screenshot(page, 'shade-collapsed-dark')
   await toggle.click()
-  await expect(range).toHaveText('預測範圍：上車站至總站')
+  await expect(range).toHaveText('預測範圍：上車站至尖沙咀碼頭')
   await expect(card.getByRole('img', { name: /巴士座位示意圖/ })).toBeVisible()
   await expect(card.locator('.shade-shares')).toContainText('%')
   await expect(alighting.locator('option')).toHaveCount(2)
@@ -201,7 +201,44 @@ test('shade is collapsed by default, works in both themes, and uses zero additio
   await page.getByRole('dialog').getByRole('button', { name: /勵德街/ }).click()
   await expect(card).not.toHaveAttribute('open')
   await toggle.click()
-  await expect(range).toHaveText('預測範圍：上車站至總站')
+  await expect(range).toHaveText('預測範圍：上車站至尖沙咀碼頭')
+})
+
+test('277X shade defaults to the selected direction’s terminal in stop order', async ({ context, page }) => {
+  await mockData(context)
+  const base = fixtureDb.routeList['1+1+CHUK YUEN ESTATE+STAR FERRY']
+  const terminal = (zh: string) => ({ en: zh, zh })
+  await context.route(catalogueUrl, route => route.fulfill({ json: {
+    ...fixtureDb,
+    routeList: {
+      outbound: { ...base, route: '277X', dest: terminal('藍田站'),
+        stops: { kmb: ['60F1DDDCB555E319', 'KNIGHT', 'MOKO', 'LAM'] } },
+      inbound: { ...base, route: '277X', dest: terminal('粉嶺(聯和墟)'), bound: { kmb: 'I' },
+        stops: { kmb: ['60F1DDDCB555E319', 'MOKO', 'KNIGHT', 'LUEN'] } },
+    },
+    stopList: {
+      ...fixtureDb.stopList,
+      LAM: { ...fixtureDb.stopList.FERRY, name: terminal('藍田站') },
+      LUEN: { ...fixtureDb.stopList.ESTATE, name: terminal('聯和墟總站') },
+    },
+  } }))
+  await page.goto('.')
+  const card = page.locator('.shade-card')
+  const alighting = card.getByLabel('落車站')
+  async function choose(direction: RegExp) {
+    await navigation(page).getByRole('link', { name: '路線' }).click()
+    await page.getByRole('searchbox').fill('277X')
+    await page.getByRole('button', { name: direction }).click()
+    await card.locator('summary').click()
+  }
+  await choose(/277X.*往 藍田站/)
+  await expect(alighting.locator('option')).toHaveText(['第 2 站 · 勵德街', '第 3 站 · 協和小學，MOKO', '藍田站'])
+  await expect(alighting.locator('option:checked')).toHaveText('藍田站')
+  await alighting.selectOption({ label: '第 2 站 · 勵德街' })
+  await choose(/277X.*往 粉嶺/)
+  await expect(alighting.locator('option')).toHaveText(['第 2 站 · 協和小學，MOKO', '第 3 站 · 勵德街', '聯和墟總站'])
+  await expect(alighting.locator('option:checked')).toHaveText('聯和墟總站')
+  await expect(card.locator('.shade-range').first()).toHaveText('預測範圍：上車站至聯和墟總站')
 })
 
 test('locks GPS for the session and routes again only after explicit relocation', async ({ context, page }) => {

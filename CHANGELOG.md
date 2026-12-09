@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Show the selected direction’s destination stop as the default alighting stop.
+
 ## 1.1.0
 
 - Added an expandable 避曬建議 card under the countdown with a seat recommendation, a sun-direction diagram and a time-weighted exposure timeline.

@@ -66,6 +66,7 @@ export const ShadeCard = memo(function ShadeCard({ item, boarding, stops, depart
   })
   const downstream = useMemo(() => downstreamStops(stops, boarding.seq), [stops, boarding.seq])
   const terminalSeq = item.route.stops[item.company].length - 1
+  const terminalName = downstream.find(stop => stop.seq === terminalSeq)?.name || item.route.dest.zh || item.route.dest.en
   const alighting = downstream.find(stop => stop.seq !== terminalSeq && stopKey(stop) === alightingKey)
 
   // Keep the actual ETA and recompute only when it shifts materially or the departure changes.
@@ -97,12 +98,12 @@ export const ShadeCard = memo(function ShadeCard({ item, boarding, stops, depart
     <div className="shade-body">
       <label className="shade-stop">落車站
         <select value={alighting ? stopKey(alighting) : ''} onChange={event => selectAlighting(event.target.value)}>
-          <option value="">總站（預設）</option>
           {downstream.filter(stop => stop.seq !== terminalSeq).map(stop =>
             <option key={stopKey(stop)} value={stopKey(stop)}>第 {stop.seq + 1} 站 · {stop.name}</option>)}
+          <option value="">{terminalName}</option>
         </select>
       </label>
-      <p className="shade-range">預測範圍：上車站至{alighting?.name ?? '總站'}</p>
+      <p className="shade-range">預測範圍：上車站至{alighting?.name ?? terminalName}</p>
       {prediction ? <>
         <SeatingDiagram prediction={prediction} />
         <small>座位只作示意，各車款佈局或有不同。</small>

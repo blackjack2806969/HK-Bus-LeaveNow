@@ -1,6 +1,8 @@
-# 出門倒數 · HK Bus LeaveNow
+# 留多陣 · LeaveNow HK
 
-一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲可以留喺屋企幾耐。
+**留多陣，唔使咁早出門。**
+
+留多陣（LeaveNow HK）係一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲可以留喺屋企幾耐。
 
 **Live website** · The GitHub Pages site is at [blackjack2806969.github.io/HK-Bus-LeaveNow/](https://blackjack2806969.github.io/HK-Bus-LeaveNow/).
 
@@ -33,10 +35,10 @@ SunCalc 2 uses north-based clockwise compass degrees. The model projects sunligh
 
 Screenshots · [Collapsed](docs/shade-collapsed-dark.png) · [Expanded](docs/shade-expanded-dark.png)
 
-### 加入主畫面
+### 將留多陣加入主畫面
 
 - **Android Chrome** · 開啟網站，撳瀏覽器選單 ⋮，揀「安裝應用程式」或「加到主畫面」。
-- **iPhone Safari** · 開啟網站，撳「分享」，揀「加入主畫面」，再撳「加入」。
+- **iPhone Safari** · 開啟網站，撳「分享」，揀「加入主畫面」，確認名稱「留多陣」，再撳「加入」。
 
 ## Development
 

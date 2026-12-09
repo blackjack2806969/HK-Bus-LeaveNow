@@ -60,9 +60,9 @@ export function Settings({ trip, theme, change, setTheme, openLocation }: {
       <button className="secondary" type="button" onClick={openLocation}><MapPin size={17} /> 設定出發位置</button>
     </div>
     <div className="settings-section">
-      <h3><Smartphone size={17} /> 加入主畫面</h3>
+      <h3><Smartphone size={17} /> 將留多陣加入主畫面</h3>
       <p>Android（Chrome）：開啟瀏覽器選單，揀「安裝應用程式」或「加到主畫面」。</p>
-      <p>iPhone（Safari）：撳「分享」，揀「加入主畫面」，再撳「加入」。</p>
+      <p>iPhone（Safari）：撳「分享」，揀「加入主畫面」，確認名稱「留多陣」，再撳「加入」。</p>
     </div>
     <div className="settings-section">
       <h3>私隱及資料來源</h3>

@@ -103,9 +103,9 @@ export default function App() {
 
   return <div className="app">
     <header className="topbar">
-      <a className="brand" href="#countdown" aria-label="出門倒數首頁">
+      <a className="brand" href="#countdown" aria-label="留多陣 LeaveNow 首頁">
         <img src={import.meta.env.BASE_URL + 'icon.svg'} width="39" height="39" alt="" />
-        <div><strong>出門倒數</strong><span>HK BUS LEAVE NOW</span></div>
+        <div><strong>留多陣</strong><span>LeaveNow</span></div>
       </a>
       <div className="header-actions">
         <button className="gps-pill" type="button" onClick={() => setPanel('location')} data-ready={geo.status === 'ready' || geo.status === 'manual'}><LocateFixed size={15} /> {geoLabels[geo.status]}</button>

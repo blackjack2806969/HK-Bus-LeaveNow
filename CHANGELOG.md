@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Introduce 留多陣 as the Traditional Chinese product name alongside LeaveNow HK.
+
 ## 1.1.2
 
 - Pause ETA polling after 30 minutes of inactivity and fetch fresh ETA on explicit resume.

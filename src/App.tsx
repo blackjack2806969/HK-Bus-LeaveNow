@@ -104,7 +104,7 @@ export default function App() {
   return <div className="app">
     <header className="topbar">
       <a className="brand" href="#countdown" aria-label="留多陣 LeaveNow 首頁">
-        <img src={import.meta.env.BASE_URL + 'icon.svg'} width="39" height="39" alt="" />
+        <img src={import.meta.env.BASE_URL + 'icon-mint.svg'} width="39" height="39" alt="" />
         <div><strong>留多陣</strong><span>LeaveNow</span></div>
       </a>
       <div className="header-actions">

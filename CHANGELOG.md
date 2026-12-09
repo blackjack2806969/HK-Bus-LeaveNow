@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.5
+
+- Refresh the bus-and-countdown icon in mint and forest green, with a thicker stroke and new asset URLs.
 ## 1.1.4
 
 - Prevent accidental page zoom while preserving Leaflet gestures and normal page scrolling.

@@ -498,7 +498,7 @@ test('standalone manifest, icons, scoped service worker and offline navigation o
   const metadata = await manifest.json()
   expect(metadata).toMatchObject({ id: './', name: '留多陣 LeaveNow HK', short_name: '留多陣', scope: './', start_url: './', display: 'standalone' })
   for (const icon of metadata.icons) expect((await request.get(icon.src)).ok()).toBeTruthy()
-  expect((await request.get('apple-touch-icon.png')).ok()).toBeTruthy()
+  expect((await request.get('apple-touch-icon-mint.png')).ok()).toBeTruthy()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '')).toMatch(/\/HK-Bus-LeaveNow\/sw\.js$/)
   await page.reload()
   await navigation(page).getByRole('link', { name: '路線' }).click()
@@ -506,6 +506,9 @@ test('standalone manifest, icons, scoped service worker and offline navigation o
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByText('目前離線，到站預報暫停更新。')).toBeVisible()
+  const icons = ['icon-mint.svg', 'apple-touch-icon-mint.png', ...metadata.icons.map((icon: { src: string }) => icon.src)]
+  expect(await page.evaluate(async urls => Promise.all(urls.map(async url => (await fetch(url)).ok)), icons))
+    .toEqual(icons.map(() => true))
   await expect(page.getByText('往 尖沙咀碼頭').first()).toBeVisible()
   await navigation(page).getByRole('link', { name: '常用' }).click()
   await expect(page.getByRole('heading', { name: '常用路線' })).toBeVisible()

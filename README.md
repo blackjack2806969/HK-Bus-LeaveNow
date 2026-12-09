@@ -1,99 +1,232 @@
-# 留多陣 · LeaveNow HK
+<div align="center">
+  <img src="public/icon-mint-192.png" alt="留多陣 app icon" width="96">
+  <h1>留多陣 · LeaveNow HK</h1>
+  <p><strong>留多陣，唔使咁早出門。</strong></p>
+  <p>A Hong Kong bus departure countdown and sun-side seating assistant.</p>
+  <a href="https://blackjack2806969.github.io/HK-Bus-LeaveNow/"><strong>開啟 Web App · Open app</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/blackjack2806969/HK-Bus-LeaveNow/releases/latest">Latest release</a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+  <p>
+    <a href="https://github.com/blackjack2806969/HK-Bus-LeaveNow/releases/latest"><img src="https://img.shields.io/github/v/release/blackjack2806969/HK-Bus-LeaveNow?color=23865d" alt="Latest release"></a>
+    <a href="https://github.com/blackjack2806969/HK-Bus-LeaveNow/actions/workflows/pages.yml"><img src="https://github.com/blackjack2806969/HK-Bus-LeaveNow/actions/workflows/pages.yml/badge.svg?branch=main" alt="Build and deployment"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-23865d" alt="GPL-3.0-only"></a>
+  </p>
+</div>
 
-**留多陣，唔使咁早出門。**
+## 關於留多陣 · About
 
-留多陣（LeaveNow HK）係一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲有幾耐先要出發。
+一般巴士 App 話你知架車幾時到；**留多陣**話你知幾時先需要出門，仲會建議上車坐邊一邊冇咁曬。
 
-**Live website** · The GitHub Pages site is at [blackjack2806969.github.io/HK-Bus-LeaveNow/](https://blackjack2806969.github.io/HK-Bus-LeaveNow/).
+結合實時巴士 ETA、步行路線同自訂緩衝時間，將到站預報變成一個實用嘅出門倒數。適合喺屋企、公司或者其他固定位置等車。
+
+LeaveNow HK is a mobile-first, installable Progressive Web App (PWA) that combines live public transport arrival estimates, pedestrian routing and a configurable safety buffer. It also estimates which side of the bus receives less direct sunlight. Built for personal and family use, with no dedicated backend or paid infrastructure.
+
+**出門倒數 = 剩餘到站時間 − 步行時間 − 預留緩衝**
+
+例如巴士仲有 16 分鐘到，行路要 5 分鐘，預留 3 分鐘，即係仲可以留多 **8 分鐘**。
+
+## 介面 · Screenshots
 
 <table>
-  <tr><th>倒數</th><th>路線</th><th>常用</th></tr>
   <tr>
-    <td><img src="docs/countdown.png" alt="倒數頁：地圖、巴士路線、出門倒數同班次" width="245"></td>
-    <td><img src="docs/routes.png" alt="路線頁：搜尋巴士編號及選擇行車方向" width="245"></td>
-    <td><img src="docs/favourites.png" alt="常用頁：一撳開啟已儲存嘅路線" width="245"></td>
+    <th>倒數 · Countdown</th>
+    <th>路線 · Routes</th>
+    <th>常用 · Favourites</th>
+  </tr>
+  <tr>
+    <td><img src="docs/countdown.png" alt="出門倒數、地圖及班次" width="245"></td>
+    <td><img src="docs/routes.png" alt="路線搜尋及行車方向" width="245"></td>
+    <td><img src="docs/favourites.png" alt="已儲存嘅常用路線" width="245"></td>
   </tr>
 </table>
 
-The screenshots use controlled ETA and walking-time fixtures for a public Hong Kong location.
+<details>
+  <summary><strong>避曬建議 · Sun & Shade（展開／摺疊、深色／淺色）</strong></summary>
+  <br>
+  <table>
+    <tr><th></th><th>摺疊 · Collapsed</th><th>展開 · Expanded</th></tr>
+    <tr>
+      <th>Dark</th>
+      <td><img src="docs/shade-collapsed-dark.png" alt="深色避曬建議摺疊" width="245"></td>
+      <td><img src="docs/shade-expanded-dark.png" alt="深色避曬建議展開" width="245"></td>
+    </tr>
+    <tr>
+      <th>Light</th>
+      <td><img src="docs/shade-collapsed-light.png" alt="淺色避曬建議摺疊" width="245"></td>
+      <td><img src="docs/shade-expanded-light.png" alt="淺色避曬建議展開" width="245"></td>
+    </tr>
+  </table>
+</details>
 
-## 用法
+<sub>Existing screenshots use controlled ETA and walking-time fixtures at a public Hong Kong location; some UI details may differ from the latest release.</sub>
 
-- **倒數** · 每秒更新出門時間，建議最早趕得切嘅班次。可以自行揀班次，並用加減按鈕調整 0 至 15 分鐘緩衝。預設 3 分鐘。
-- **路線** · 按路線編號或目的地搜尋，也可瀏覽附近車站。營辦商、方向及服務類別分開顯示。包括九巴／龍運、城巴、專線小巴、新大嶼山巴士同港鐵巴士。
-- **上車站** · 用 GPS 或喺地圖揀出發位置。可用步行路線自動選站、撳地圖標記或喺站表鎖定車站，並隨時轉返自動選站。
-- **常用** · 儲存路線、方向、車站、步速、手動步行時間同緩衝。重新開啟時更新 ETA。
-- **設定** · 慢行 3、一般 4.5、快行 5.5 公里／小時，或輸入自訂步速。可輸入手動步行時間同切換外觀。
+## 主要功能 · Features
 
-### 避曬建議
+| 功能 | 說明 |
+| --- | --- |
+| 實時出門倒數 | 每秒更新；推薦最早趕得切嘅班次，亦可手動揀車。 |
+| 自動揀站 | 根據路線、方向及實際步行時間揀合適車站；支援手動鎖定車站。 |
+| GPS 位置鎖定 | 每個 session 取得合適定位後鎖定起點，避免 GPS 漂移；可手動重新定位或喺地圖揀位置。 |
+| 步行路線 | Valhalla 計算步行距離及時間；支援自訂步速及手動步行時間。 |
+| 自訂緩衝 | 0–15 分鐘，預設 3 分鐘。 |
+| 路線搜尋 | 按編號或目的地搜尋，支援附近路線及「巴士／小巴／全部」分類，記住上次分類。 |
+| 避曬建議 | 一眼睇到坐左邊定右邊；展開睇座位示意、日照比例、沿途分析及落車站選項。 |
+| 常用路線 | 儲存路線、方向、車站、步速、手動步行時間及緩衝。 |
+| API 用量管理 | 步行路線快取、請求間隔、背景暫停 ETA，30 分鐘冇操作自動暫停更新。 |
+| PWA | Android / iOS 加入主畫面、深色／淺色外觀、本地儲存設定。 |
 
-倒數下方會顯示建議坐邊一邊。撳開可以睇座位示意、陽光方向、沿途日照同落車站選項。預設預測至總站；揀咗落車站後，設定會喺同一路線同上車站再次使用。
+支援九巴／龍運、城巴、專線小巴、新大嶼山巴士及港鐵巴士。實際服務及資料供應視乎營辦商。
 
-The calculation runs locally from the selected departure ETA. A shift of at least one minute recalculates the journey, as does changing the departure or stop selection. Stop-to-stop bearings approximate road geometry. Each leg is sampled at its midpoint and timed at 18 km/h along the stop chord plus 25 seconds per leg. When the catalogue provides a whole-route journey time and complete coordinates, the leg weights are scaled to that total.
+## 開始使用 · Getting started
 
-SunCalc 2 uses north-based clockwise compass degrees. The model projects sunlight onto the bus's left and right sides and weights it by estimated travel time. Percentages are shares of the combined estimated side exposure, rounded to five-point steps. Weak side exposure, such as sun directly ahead or behind, yields no percentages. Missing coordinates in the requested range can make the estimate unavailable. The model cannot account for buildings, clouds, road bends between stops or window tint. It uses the existing data and makes no network requests.
+1. 開啟 [留多陣](https://blackjack2806969.github.io/HK-Bus-LeaveNow/)，允許定位，或者手動揀出發位置。
+2. 喺「路線」揀路線、方向同合適嘅上車站。
+3. 返回「倒數」，確認步行時間及緩衝，揀好班次。
+4. 睇「避曬建議」，有需要就展開揀落車站。
 
-Screenshots · [Collapsed](docs/shade-collapsed-dark.png) · [Expanded](docs/shade-expanded-dark.png)
+步行速度可喺設定選擇慢行（3 km/h）、一般（4.5 km/h）、快行（5.5 km/h）或自訂。如果自動步行路線暫時未能取得，可以手動輸入步行時間。
 
-### 將留多陣加入主畫面
+### 安裝到手機 · Install on mobile
 
-- **Android Chrome** · 開啟網站，撳瀏覽器選單 ⋮，揀「安裝應用程式」或「加到主畫面」。
-- **iPhone Safari** · 開啟網站，撳「分享」，揀「加入主畫面」，確認名稱「留多陣」，再撳「加入」。
+| 裝置／瀏覽器 | 安裝方法 |
+| --- | --- |
+| Android Chrome | 開啟網站 → ⋮ 選單 → 安裝應用程式／加到主畫面。 |
+| iPhone Safari | 開啟網站 → 分享 → 加入主畫面 → 加入。 |
+| iPhone Chrome | 開啟網站 → 網址列旁分享 → 加入主畫面 → 加入。 |
 
-## Development
+如果 iOS Chrome 未顯示加入主畫面選項，可以改用 Safari。詳細操作見 [Google Chrome Help](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DiOS)。
 
-Use Node 22.12 or newer.
+唔需要 App Store、Google Play 或帳戶登入。實時 ETA 及地圖仍然需要網絡連線。
+
+## 技術架構 · Architecture
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, TypeScript, Vite |
+| Map | Leaflet, OpenStreetMap |
+| Pedestrian routing | Valhalla |
+| Route catalogue and ETA | hk-bus-eta, public operator APIs |
+| Solar calculations | SunCalc |
+| PWA and storage | vite-plugin-pwa, Workbox, LocalStorage |
+| Testing and deployment | Node test runner, Playwright, GitHub Actions, GitHub Pages |
+
+```mermaid
+flowchart TD
+    Pages["GitHub Pages · Static PWA"] --> App["Browser / Phone"]
+    App --> Catalogue["HK Bus ETA · Route catalogue"]
+    App --> ETA["Transport operators · Live ETA"]
+    App --> OSM["OpenStreetMap · Map tiles"]
+    App --> Walk["Valhalla · Pedestrian routing"]
+    App --> Local["Local calculation · Countdown and SunCalc"]
+    App --> Store["LocalStorage · Preferences and walking cache"]
+```
+
+No dedicated backend, database or account system. Expected recurring infrastructure cost: **HK$0** for personal/family traffic within the providers' free-service limits. The public services are shared, not unlimited or guaranteed.
+
+<details>
+<summary><strong>ETA, GPS & API request management</strong></summary>
+
+- The route catalogue uses the upstream `hk-bus-eta` client and mirror fallback. Operator-specific ETA adapters retain HTTP errors, provider timestamps, direction, stop sequence and service information.
+- ETA usually refreshes every 30 seconds in the visible countdown view; MTR Bus generally supplies a 60-second interval. Provider delays and rate limits are respected. Foreground refresh is guarded against unnecessary requests.
+- After 30 minutes without user interaction, ETA polling pauses and the previous data is marked stale. Explicit resume fetches fresh ETA; returning to the foreground does not bypass an existing idle pause.
+- The first acceptable GPS fix locks the origin for the session. Choose「重新定位」or a point on the map to change it.
+- The stop resolver compares up to three compatible stops within 800 metres; if none are nearby, it can try the nearest compatible stop within 2 km.
+- Walking routes are cached on-device for up to seven days (24 entries). Requests are spaced at least 1.1 seconds apart per app instance. HTTP 429 triggers a cooldown of at least 60 seconds or the provider's longer Retry-After interval. This is not a global rate limiter.
+- If pedestrian routing fails, choose a nearby stop using the labelled straight-line distance, then enter walking time manually. Route geometry is only shown when obtained from the provider or cache.
+- The service worker precaches the application shell and caches successful route catalogue responses. Live ETA stays network-only and in memory. Missing, failed and stale ETA have distinct states; recommendations are paused when offline, after an ETA error, or when a source or successful response is at least 90 seconds old.
+
+</details>
+
+<details>
+<summary><strong>Sun & Shade · Calculation method</strong></summary>
+
+The shade card defaults to the selected route's destination terminus. The user may choose a downstream alighting stop; the selection is remembered for the matching boarding route and stop.
+
+The model uses the selected departure ETA, ordered stop coordinates and SunCalc 2, which reports north-based clockwise compass degrees. Each leg is sampled at its midpoint, with estimated duration based on 18 km/h along the stop chord plus 25 seconds per leg. When complete coordinates and published whole-route journey time are available, leg weights are scaled to that duration.
+
+Sunlight is projected onto the bus's left and right sides, weighted by estimated journey time. Percentages are shares of combined modeled side exposure, rounded to five-point steps, not measured exposure or the percentage of time spent in sunlight. Weak lateral exposure yields no percentages. Missing route coordinates can make the result unavailable.
+
+The model recalculates when relevant route, stop or departure inputs change, or when the ETA shifts by at least one minute. It makes **zero additional network requests**. It does not model road bends between stops, building shade, clouds or window tint.
+
+</details>
+
+## 開發 · Development
+
+Requires Node.js **22.12+**.
 
 ```sh
 npm ci
 npm run dev
+```
+
+The app runs under `/HK-Bus-LeaveNow/` by default.
+
+To configure automatic pedestrian routing for your own deployment, copy `.env.example` to `.env.local` and set `VITE_ROUTING_CONTACT` to your own publicly reachable operator email. This value is embedded in the built app, not a secret. `VITE_ROUTING_URL` may override the HTTPS Valhalla route endpoint. Check the routing provider's policy before enabling or publishing a separate instance.
+
+### Tests
+
+```sh
 npm test
 npm run build
 npx playwright install chromium
 npm run test:browser
 ```
 
-Vite opens the app at `/HK-Bus-LeaveNow/`. The production Playwright suite checks that subpath automatically. To capture screenshots with fixtures and live OSM tiles, run `HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search'`. To verify the browser against live KMB ETA and pedestrian routing once, run `HK_LIVE=1 npm run test:browser -- --grep 'live browser'`. Both commands expect a production build. Set `HK_CHROMIUM` to an installed Chromium binary if needed.
+<details>
+<summary>Screenshot capture and live integration checks</summary>
 
-### Deploy to GitHub Pages
-
-Create an empty public repository named **HK-Bus-LeaveNow** and push the local `main` branch. For the intended account, sign in locally with `gh auth login` if needed, then run from this project:
+After building for production:
 
 ```sh
-gh repo create blackjack2806969/HK-Bus-LeaveNow --public --source=. --remote=origin --push
+HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search'
+HK_LIVE=1 npm run test:browser -- --grep 'live browser'
 ```
 
-In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**. Run **Test and deploy to GitHub Pages** on `main` from the **Actions** tab after choosing the source. The workflow installs dependencies, runs the logic and mobile browser tests, builds, uploads the static site, and deploys with GitHub Pages. The deployment job reports the exact URL. The repository subpath is configured in Vite and the PWA manifest uses relative paths. Hash navigation supports refresh and browser back on all three pages.
+The first command captures fixture-based screenshots with live OSM tiles; the second checks live KMB ETA and pedestrian routing. Use live checks sparingly to respect provider limits. Set `HK_CHROMIUM` to an installed Chromium binary if needed.
 
-### Architecture
+</details>
 
-React and TypeScript render the three views. The app keeps trip preferences and favourites in LocalStorage. `hk-bus-eta` loads its upstream stop and route catalogue, with a mirror fallback. Small operator-specific ETA adapters retain HTTP failures, provider timestamps, and stop-direction/service fields that the library’s normalized results can omit. ETA refreshes every 30 seconds in the visible countdown view, with an immediate foreground refresh subject to a short request guard, provider-supplied delays and rate limits. MTR Bus supplies a slower interval, usually 60 seconds. The stop resolver shortlists up to three stops within 800 metres, then compares pedestrian times. If there are no candidates within 800 metres, it can try the nearest compatible stop within 2 km. The app locks the first acceptable GPS fix for the current session. Use 重新定位 to move the origin, or select a point on the map. If routing is unavailable, use 重試步行路線 in the stop selector once connected.
+### Deployment
 
-The service worker precaches the shell and caches successful route catalogue responses. The route catalogue is remote and separate from the deploy artifact. Live ETA remains network-only and is kept in memory until the view is closed or reloaded. A missing ETA, a provider error and a stale snapshot have separate states. The app pauses recommendations while offline, after an ETA error, or when an ETA source or successful response is at least 90 seconds old.
+The existing [GitHub Actions workflow](.github/workflows/pages.yml) tests, builds and deploys the static site on pushes to `main`. GitHub Pages must use **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 
-### Providers
+For your own deployment, use an appropriate repository and set Vite's base path to match the Pages URL (the `APP_BASE` environment variable can override the default). The PWA manifest uses relative paths and navigation uses hashes.
 
-| Provider | Role and usage |
+## 資料來源及公平使用 · Data providers
+
+| Provider | Role |
 | --- | --- |
-| [HK Bus ETA](https://github.com/hkbus/hk-bus-eta) and [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) | The library supplies the browser catalogue client. Route and stop data are served from `data.hkbus.app` and its GitHub Pages mirror. |
-| [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) and transport operators | Public HTTPS ETA for KMB/LWB, Citybus, green minibus, NLB and MTR Bus. Service can change or be temporarily unavailable. |
-| [OSM Foundation tile servers](https://operations.osmfoundation.org/policies/tiles/) | Map tiles are loaded on demand with a browser referrer and on-map attribution. Browser HTTP caching follows provider headers. There is no prefetch or offline tile download. |
-| [FOSSGIS Valhalla](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) | Public low-volume pedestrian routing. Uses standard browser identity and website referrer, at most one request per second per app instance, and up to 24 cached walking results on the device. It requires a public reachable operator email, visible in Settings as `VITE_ROUTING_CONTACT`. `VITE_ROUTING_URL` can override the HTTPS Valhalla route endpoint. |
+| [HK Bus ETA](https://github.com/hkbus/hk-bus-eta) / [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) | Route and stop catalogue via `data.hkbus.app` and its GitHub Pages mirror. |
+| [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) and transport operators | Public ETA services; availability and response formats may change. |
+| [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) | On-demand tiles, attribution and HTTP cache headers; no bulk prefetch or offline tile download. |
+| [FOSSGIS Valhalla](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) | Public low-volume pedestrian routing; reachable operator email visible in Settings. |
+| [SunCalc](https://github.com/mourner/suncalc) | Local solar position calculation; no external API requests. |
 
-The default FOSSGIS service needs no API key or account registration. Its capacity is shared and it has no service guarantee. If the walking API fails, a nearby stop can still be chosen by straight-line distance and the interface labels that distance. Enter walking time manually to start a countdown when no pedestrian time is available. Route geometry is only drawn when supplied by the routing service or its cache.
+This project is intended for low-volume personal and family use. Please avoid automated requests, load testing or bulk usage against the public deployment and shared providers. The default routing service requires no API key, but has usage restrictions and no service guarantee.
 
-### Privacy and limitations
+## 私隱及限制 · Privacy & limitations
 
-Settings, favourites, manually saved locations and recent walking paths stay on the device. The site adds no analytics or tracking. FOSSGIS receives the origin and stop coordinates for pedestrian route requests and may retain logs. OpenStreetMap receives the tile requests needed for the visible map. ETA requests transmit route/stop identifiers to the corresponding operator. Clearing site storage removes local data.
+Preferences, favourites, manually saved origins and recent walking paths are stored on the device. There is no added analytics or tracking. Routing requests transmit origin and destination coordinates to the routing provider; map tile requests and route/stop ETA queries are sent to their respective providers. Providers may retain logs. Clearing site storage removes local data.
 
-Bus arrival times and map coverage vary. Operators may supply timetabled estimates with an identifying remark. KMB, Citybus, green minibus and NLB do not provide a dependable per-vehicle identifier in these responses. The app matches an unchanged timestamp or a single unambiguous time shift of up to two minutes. A larger shift or conflicting matches can require a new selection. MTR Bus supplies a bus ID when available. Citybus omits service-type IDs, so the app suppresses the ETA when catalogue variants with different onward stops share the same boarding sequence, direction and destination. Some operator sequence mismatches result in no departure shown. Rail, ferries, background ETA monitoring, lock-screen countdowns and notifications are outside v1.
+Arrival predictions, walking routes and shade estimates are advisory, not guarantees. Indoor paths, lifts and road changes can affect walking estimates. Live ETA and routing depend on external services. Background ETA monitoring, lock-screen countdowns and notifications are not supported; rail and ferries are outside the current scope.
 
-The intended recurring operating cost is **HK$0** for a public GitHub Pages repository and personal/family traffic within the free services’ limits.
+<details>
+<summary>ETA matching and operator-specific limitations</summary>
 
-## Acknowledgements and license
+Operators may supply timetabled estimates with identifying remarks. KMB, Citybus, green minibus and NLB responses do not provide a dependable per-vehicle identifier. The app matches unchanged timestamps or a single unambiguous shift of up to two minutes; larger shifts or conflicting matches may require a new selection. MTR Bus supplies a bus ID when available. Citybus omits service-type IDs, so the app suppresses ETA when catalogue variants with different onward stops share the same boarding sequence, direction and destination. Some operator sequence mismatches result in no departure shown.
 
-Thanks to [HK Independent Bus ETA](https://github.com/hkbus/hk-independent-bus-eta), [HK Bus ETA](https://github.com/hkbus/hk-bus-eta), and [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) for the Hong Kong route data and provider integration references. This is an independently implemented UI. It uses the GPL-3.0-only `hk-bus-eta` library and fetches the catalogue from the separate upstream data service. [Valhalla](https://github.com/valhalla/valhalla) is MIT licensed and accessed through the public service. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL. Map controls use [Leaflet](https://leafletjs.com/).
+</details>
 
-Solar positions use [SunCalc](https://github.com/mourner/suncalc) by Volodymyr Agafonkin under the [BSD 2-Clause license](public/licenses/suncalc.txt). See the [changelog](CHANGELOG.md) for version history.
+## Acknowledgements & license
+
+Thanks to [HK Independent Bus ETA](https://github.com/hkbus/hk-independent-bus-eta), [HK Bus ETA](https://github.com/hkbus/hk-bus-eta) and [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) for Hong Kong route data and provider integration references. The UI is independently implemented and uses the GPL-3.0-only `hk-bus-eta` library and its separate upstream catalogue service.
+
+- [Valhalla](https://github.com/valhalla/valhalla) — MIT-licensed routing engine, accessed through its public service.
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Map controls by [Leaflet](https://leafletjs.com/).
+- [SunCalc](https://github.com/mourner/suncalc) by Volodymyr Agafonkin — [BSD 2-Clause license](public/licenses/suncalc.txt).
 
 Application source and original app icon are licensed under [GPL-3.0-only](LICENSE).
+
+See [CHANGELOG.md](CHANGELOG.md) for version history.

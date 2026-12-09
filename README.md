@@ -2,7 +2,7 @@
 
 **留多陣，唔使咁早出門。**
 
-留多陣（LeaveNow HK）係一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲可以留喺屋企幾耐。
+留多陣（LeaveNow HK）係一個為香港巴士乘客而設嘅輕量 PWA。選擇路線、方向同上車站，程式會由預計到站時間扣除步行時間同預留緩衝，顯示你仲有幾耐先要出發。
 
 **Live website** · The GitHub Pages site is at [blackjack2806969.github.io/HK-Bus-LeaveNow/](https://blackjack2806969.github.io/HK-Bus-LeaveNow/).
 

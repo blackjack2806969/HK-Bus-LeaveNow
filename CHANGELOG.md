@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6
+
+- Use location-neutral wording in the countdown.
+
 ## 1.1.5
 
 - Refresh the bus-and-countdown icon in mint and forest green, with a thicker stroke and new asset URLs.

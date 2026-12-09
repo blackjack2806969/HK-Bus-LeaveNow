@@ -428,6 +428,66 @@ for (const scenario of [{ old: true, expected: 'ETA 資料未能更新' }, { emp
   })
 }
 
+test('mobile browser zoom stays fixed while Leaflet handles touch gestures', async ({ context, page }) => {
+  await mockData(context)
+  await page.goto('.')
+  await expect(page.getByRole('button', { name: '位置已鎖定' })).toBeVisible()
+  const cdp = await context.newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  async function pinch(x: number, y: number) {
+    await touch('touchStart', [{ x: x - 22, y }, { x: x + 22, y }])
+    for (const radius of [35, 50, 66, 82]) {
+      await touch('touchMove', [{ x: x - radius, y }, { x: x + radius, y }])
+    }
+    await touch('touchEnd', [])
+  }
+  const scale = () => page.evaluate(() => window.visualViewport?.scale)
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /maximum-scale=1, user-scalable=no/)
+  await expect(page.locator('body')).toHaveCSS('touch-action', 'pan-x pan-y')
+  await pinch(190, 520)
+  await page.touchscreen.tap(190, 520)
+  await page.touchscreen.tap(190, 520)
+  expect(await scale()).toBe(1)
+
+  await page.getByRole('button', { name: '放大地圖' }).tap()
+  const dialog = page.getByRole('dialog')
+  const map = dialog.locator('.map-canvas')
+  await expect(map).toHaveCSS('touch-action', 'none')
+  await expect.poll(() => map.locator('.leaflet-tile-loaded').count()).toBeGreaterThan(0)
+  const zoom = () => map.locator('.leaflet-tile-loaded').evaluateAll(tiles =>
+    Math.max(...tiles.map(tile => Number(new URL((tile as HTMLImageElement).src).pathname.split('/')[1]))))
+  const box = (await map.boundingBox())!
+  const x = Math.round(box.x + box.width / 2)
+  const y = Math.round(box.y + box.height / 2)
+  const initialZoom = await zoom()
+  await pinch(x, y)
+  await expect.poll(zoom).toBeGreaterThan(initialZoom)
+  await expect(map.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  const pinchedZoom = await zoom()
+  await dialog.getByRole('button', { name: '縮小', exact: true }).tap()
+  await expect.poll(zoom).toBeLessThan(pinchedZoom)
+  await expect(map.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  const beforeDoubleTap = await zoom()
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+  await expect.poll(zoom).toBeGreaterThan(beforeDoubleTap)
+  await expect(map.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  const pane = map.locator('.leaflet-map-pane')
+  const beforePan = await pane.getAttribute('style')
+  await touch('touchStart', [{ x, y }])
+  for (const shift of [15, 30, 55, 80]) await touch('touchMove', [{ x: x - shift, y }])
+  await touch('touchEnd', [])
+  await expect(pane).not.toHaveAttribute('style', beforePan!)
+  expect(await scale()).toBe(1)
+  await dialog.getByRole('button', { name: '關閉', exact: true }).tap()
+  await page.setViewportSize({ width: 412, height: 530 })
+  await touch('touchStart', [{ x: 200, y: 440 }])
+  for (const y of [410, 380, 345, 300]) await touch('touchMove', [{ x: 200, y }])
+  await touch('touchEnd', [])
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+})
+
 test('standalone manifest, icons, scoped service worker and offline navigation on the repository subpath', async ({ context, page, request }) => {
   await mockData(context)
   await page.goto('.')

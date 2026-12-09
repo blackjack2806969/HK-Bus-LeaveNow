@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.4
+
+- Prevent accidental page zoom while preserving Leaflet gestures and normal page scrolling.
 ## 1.1.3
 
 - Introduce 留多陣 as the Traditional Chinese product name alongside LeaveNow HK.

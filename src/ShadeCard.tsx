@@ -71,14 +71,15 @@ export const ShadeCard = memo(function ShadeCard({ item, boarding, stops, depart
 
   // Keep the actual ETA and recompute only when it shifts materially or the departure changes.
   const [boardingEta, setBoardingEta] = useState(departure)
-  if (departure?.id !== boardingEta?.id || (departure && boardingEta && Math.abs(departure.arrival - boardingEta.arrival) >= MINUTE)) {
+  if (departure && (!boardingEta || departure.id !== boardingEta.id || Math.abs(departure.arrival - boardingEta.arrival) >= MINUTE)) {
     setBoardingEta(departure)
   }
   const at = boardingEta?.arrival
   const end = alighting?.seq ?? terminalSeq
   const journeyMinutes = Number(item.route.jt)
-  const prediction = useMemo(() => at === undefined ? null : estimateShade(stops, boarding.seq, end, at, journeyMinutes),
+  const cachedPrediction = useMemo(() => at === undefined ? null : estimateShade(stops, boarding.seq, end, at, journeyMinutes),
     [stops, boarding.seq, end, at, journeyMinutes])
+  const prediction = departure ? cachedPrediction : null
 
   function selectAlighting(value: string) {
     setAlightingKey(value)
@@ -121,7 +122,7 @@ export const ShadeCard = memo(function ShadeCard({ item, boarding, stops, depart
           <div className="shade-legend">{Object.entries(exposureLabels).map(([side, label]) =>
             <span key={side}><i className={'shade-' + side} />{label}</span>)}</div>
         </div>
-      </> : <p className="shade-range">{at === undefined ? '需要有效嘅到站預報先可以估算。' : '呢段路線嘅車站座標不足，未能估算。'}</p>}
+      </> : <p className="shade-range">{!departure ? '需要有效嘅到站預報先可以估算。' : '呢段路線嘅車站座標不足，未能估算。'}</p>}
       <p className="shade-limit">根據太陽位置及預計行車方向估算，未計算建築物遮蔭、天氣及車窗隔熱效果。</p>
       <p className="shade-limit">以車站之間嘅直線估算方向及行車時間，實際路形同時間可能有出入。</p>
     </div>

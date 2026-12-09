@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7
+
+- Use 「仲可以留多」 for the remaining countdown duration.
+
 ## 1.1.6
 
 - Use location-neutral wording in the countdown.

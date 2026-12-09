@@ -89,7 +89,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
     remaining === null ? '需要步行時間' :
     tooLate ? '趕唔切呢班車' :
     remaining <= 30_000 ? '立即出門' :
-    remaining <= 120_000 ? '準備出門' : '仲可以留到'
+    remaining <= 120_000 ? '準備出門' : '仲可以留多'
 
   const warning = blocked || !online || stale || eta.error || lostSelection || (remaining !== null && remaining <= 120_000)
   const seconds = remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000))

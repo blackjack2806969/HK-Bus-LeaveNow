@@ -1,3 +1,4 @@
+import { isPoint } from './model.ts'
 import type { Point } from './model.ts'
 
 export type Walk = { seconds: number; metres: number; path: Point[]; cached: boolean }
@@ -15,7 +16,9 @@ let cooldown = 0
 function cache(): CachedWalk[] {
   try {
     const entries: CachedWalk[] = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    return entries.filter(entry => Date.now() - entry.time < MAX_AGE)
+    const now = Date.now()
+    return entries.filter(entry => typeof entry?.key === 'string' && Number.isFinite(entry.time) &&
+      entry.time <= now && now - entry.time < MAX_AGE)
   } catch {
     return []
   }
@@ -58,7 +61,10 @@ export function walkingRoute(origin: Point, destination: Point, speed: number, s
   const work = queue.then(async () => {
     signal.throwIfAborted()
     const entry = cache().find(entry => entry.key === key)
-    if (entry) return { ...entry.walk, cached: Date.now() - entry.time > 24 * 60 * 60 * 1000 || !navigator.onLine }
+    const saved = entry?.walk
+    if (entry && saved && Number.isFinite(saved.seconds) && saved.seconds >= 0 &&
+        Number.isFinite(saved.metres) && saved.metres >= 0 &&
+        Array.isArray(saved.path) && saved.path.length >= 2 && saved.path.every(isPoint)) return { ...saved, cached: Date.now() - entry.time > 24 * 60 * 60 * 1000 || !navigator.onLine }
     if (!routingEnabled || !navigator.onLine || Date.now() < cooldown) throw new Error('Pedestrian routing unavailable')
     await new Promise(resolve => setTimeout(resolve, Math.max(0, nextRequest - Date.now())))
     signal.throwIfAborted()
@@ -90,7 +96,7 @@ export function walkingRoute(origin: Point, destination: Point, speed: number, s
       }
       const walk = { seconds: Math.ceil(seconds), metres: Math.round(metres), path: decodeShape(shape), cached: false }
       try {
-        localStorage.setItem(storageKey, JSON.stringify([{ key, time: Date.now(), walk }, ...cache()].slice(0, 24)))
+        localStorage.setItem(storageKey, JSON.stringify([{ key, time: Date.now(), walk }, ...cache().filter(old => old.key !== key)].slice(0, 24)))
       } catch {
         // The route still works if the device cannot cache it.
       }

@@ -52,7 +52,10 @@ export function useOrigin(manual: Point | null) {
   const [status, setStatus] = useState<GeoStatus>('locating')
   const [requested, setRequested] = useState(0)
   useEffect(() => {
-    if (manual) return
+    if (manual) {
+      setPosition(null)
+      return
+    }
     if (!navigator.geolocation) {
       setStatus('unavailable')
       return

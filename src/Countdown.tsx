@@ -17,11 +17,18 @@ function useClock() {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const tick = () => setNow(Date.now())
-    const timer = setInterval(tick, 1000)
-    document.addEventListener('visibilitychange', tick)
+    let timer: ReturnType<typeof setInterval>
+    const visibility = () => {
+      clearInterval(timer)
+      if (document.hidden) return
+      tick()
+      timer = setInterval(tick, 1000)
+    }
+    document.addEventListener('visibilitychange', visibility)
+    visibility()
     return () => {
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
+      document.removeEventListener('visibilitychange', visibility)
     }
   }, [])
   return now

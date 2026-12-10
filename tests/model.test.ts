@@ -98,3 +98,20 @@ test('local preferences persist saved routes, walking overrides, buffer and loca
   value = '{'
   assert.deepEqual(readPreferences(storage).trip, defaultTrip)
 })
+
+test('corrupt preferences recover field by field and unavailable storage uses defaults', () => {
+  const good = { ...defaultTrip, routeKey: selected.key, id: 'f1', label: '返工', buffer: 0, walkOverride: 0 }
+  const restored = readPreferences({ getItem: () => JSON.stringify({
+    trip: { routeKey: selected.key, lockedStop: [], speed: 4.5, buffer: '3', walkOverride: 'bad' },
+    favourites: [null, { label: 'no id' }, good],
+    manualOrigin: { lat: 22.3, lng: 'bad' },
+    theme: 'light',
+  }) })
+  assert.deepEqual(restored, {
+    trip: { ...defaultTrip, routeKey: selected.key },
+    favourites: [good], manualOrigin: null, theme: 'light',
+  })
+  const unavailable = () => { throw new Error('Storage disabled') }
+  assert.deepEqual(readPreferences({ getItem: unavailable }).trip, defaultTrip)
+  assert.equal(savePreferences(restored, { setItem: unavailable }), false)
+})

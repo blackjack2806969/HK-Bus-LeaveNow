@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.10
+
+- Recover valid settings and favourites when local data contains malformed entries, and refetch invalid walking-cache entries.
+- Discard the old GPS fix when switching from a manual location back to GPS.
+- Suspend countdown ticks while the app is hidden and refresh the clock when it becomes visible.
+
 ## 1.1.9
 
 - Add a compact route-search keypad with catalogue-based letters and a switch to the system keyboard for destination search.

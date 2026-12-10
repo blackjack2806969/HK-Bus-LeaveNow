@@ -199,6 +199,11 @@ test('mobile route keypad searches numbers and letters, switches input modes, an
   await query.tap()
   await navigation(page).getByRole('link', { name: '常用' }).tap()
   await expect(keypad).toBeHidden()
+  await page.goBack()
+  await expect(query).toBeVisible()
+  await expect(keypad).toBeHidden()
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: '常用路線' })).toBeVisible()
 })
 
 test('route category filters nearby and search results and survives reload', async ({ context, page }) => {
@@ -375,6 +380,86 @@ test('277X shade defaults to the selected direction’s terminal in stop order',
   await expect(card.locator('.shade-range').first()).toHaveText('預測範圍：上車站至聯和墟總站')
 })
 
+test('ETA suspends in the background and recovers from an HTTP failure, delay, and removed departure', async ({ context, page }) => {
+  await mockData(context)
+  await page.clock.install()
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]), walkOverride: 5 },
+    }))
+  }, { routeKey, trip: defaultTrip, station })
+  const base = Date.now()
+  let state: 'initial' | 'error' | 'delayed' | 'removed' = 'initial'
+  let requests = 0
+  await context.route(kmb, async route => {
+    requests++
+    if (state === 'error') return route.fulfill({ status: 503 })
+    const timestamp = new Date(await page.evaluate(() => Date.now())).toISOString()
+    const minutes = state === 'initial' ? [16, 28] : state === 'delayed' ? [17, 28] : [28]
+    await route.fulfill({ json: { data: minutes.map(minute => ({
+      route: '1', dir: 'O', seq: 2, service_type: 1, data_timestamp: timestamp,
+      eta: new Date(base + minute * MINUTE).toISOString(), rmk_tc: minute === 17 ? '延誤' : '',
+    })) } })
+  })
+  await page.goto('.')
+  const timer = page.getByRole('timer')
+  await expect(timer).toHaveText(/^0[78]:/)
+  const visibility = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await visibility(true)
+  const lastTick = await timer.textContent()
+  await page.clock.fastForward(35_000)
+  expect(requests).toBe(1)
+  await expect(timer).toHaveText(lastTick!)
+  state = 'error'
+  await visibility(false)
+  await expect(page.getByText('ETA 資料未能更新', { exact: true })).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  state = 'delayed'
+  await page.clock.fastForward(31_000)
+  await expect(page.locator('.departure-row[aria-pressed="true"]')).toContainText('延誤')
+  await expect(timer).not.toHaveText('—:—')
+  state = 'removed'
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText('呢班車暫時冇預報', { exact: true })).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  await page.getByRole('button', { name: /改搭/ }).click()
+  await expect(timer).not.toHaveText('—:—')
+})
+
+test('Valhalla Retry-After suppresses queued candidates and explicit retries until expiry', async ({ context, page }) => {
+  await mockData(context)
+  await page.clock.install()
+  const requests: number[] = []
+  await context.route(routing, async route => {
+    requests.push(await page.evaluate(() => Date.now()))
+    if (requests.length === 1) await route.fulfill({ status: 429, headers: {
+      'Retry-After': '120', 'Access-Control-Expose-Headers': 'Retry-After',
+    } })
+    else await route.fallback()
+  })
+  await page.goto('.')
+  await navigation(page).getByRole('link', { name: '路線' }).click()
+  await page.getByRole('searchbox').fill('尖沙咀碼頭')
+  await routeButton(page).click()
+  await expect(page.getByText(/只顯示直線距離/)).toBeVisible()
+  const retry = async () => {
+    await page.getByRole('button', { name: /^上車站/ }).click()
+    await page.getByRole('button', { name: '重試步行路線' }).click()
+  }
+  await page.clock.fastForward(61_000)
+  await retry()
+  await expect(page.getByText(/只顯示直線距離/)).toBeVisible()
+  expect(requests).toHaveLength(1)
+  await page.clock.fastForward(60_000)
+  await retry()
+  await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+  expect(requests).toHaveLength(4)
+  for (let i = 1; i < requests.length; i++) expect(requests[i] - requests[i - 1]).toBeGreaterThanOrEqual(1000)
+})
+
 test('idle pause survives foreground and resume refreshes ETA without another walk', async ({ context, page }) => {
   await mockData(context)
   const requests = { eta: 0, walk: 0 }
@@ -507,6 +592,60 @@ test('locks GPS for the session and routes again only after explicit relocation'
   ])
   await expect(marker).toBeVisible()
   await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+})
+
+test('leaving manual location mode never restores an old GPS fix after permission is denied', async ({ context, page }) => {
+  await mockData(context)
+  await page.addInitScript(origin => {
+    let attempts = 0
+    navigator.geolocation.getCurrentPosition = (resolve, reject) => {
+      if (attempts++ === 0) resolve({ coords: { latitude: origin.lat, longitude: origin.lng, accuracy: 12 } } as GeolocationPosition)
+      else reject?.({ code: 1 } as GeolocationPositionError)
+    }
+  }, publicOrigin)
+  await page.goto('.')
+  await page.getByRole('button', { name: '位置已鎖定' }).click()
+  await page.getByRole('button', { name: '喺地圖揀位置' }).click()
+  await page.getByRole('button', { name: '使用呢個位置' }).click()
+  await page.getByRole('button', { name: '手動位置' }).click()
+  await page.getByRole('button', { name: '轉用 GPS 定位' }).click()
+  await expect(page.getByRole('button', { name: 'GPS 未授權' })).toBeVisible()
+  await expect(page.locator('.map-origin')).toHaveCount(0)
+})
+
+test('walking cache rejects corrupt paths, reuses a valid response, and expires old entries', async ({ context, page }) => {
+  await mockData(context)
+  let requests = 0
+  page.on('request', request => {
+    if (new URL(request.url()).hostname === 'valhalla1.openstreetmap.de') requests++
+  })
+  await page.addInitScript(({ routeKey, trip, station, origin }) => {
+    if (localStorage.getItem('hk-bus-leavenow:v1')) return
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
+      manualOrigin: origin, theme: 'dark', favourites: [],
+    }))
+    const key = JSON.stringify(['https://valhalla1.openstreetmap.de/route', origin.lat, origin.lng, 22.32495, 114.17448, 4.5])
+    localStorage.setItem('hk-bus-leavenow:walk:v1', JSON.stringify([
+      { key, time: Date.now(), walk: { seconds: 300, metres: 320, path: null } },
+    ]))
+  }, { routeKey, trip: defaultTrip, station, origin: publicOrigin })
+  await page.goto('.')
+  const walked = page.getByText('步行路線 · 320 米 · 5 分鐘')
+  await expect(walked).toBeVisible()
+  expect(requests).toBe(1)
+  await page.reload()
+  await expect(walked).toBeVisible()
+  expect(requests).toBe(1)
+  await page.evaluate(() => {
+    const key = 'hk-bus-leavenow:walk:v1'
+    const [entry] = JSON.parse(localStorage.getItem(key)!)
+    entry.time -= 8 * 24 * 60 * 60 * 1000
+    localStorage.setItem(key, JSON.stringify([entry]))
+  })
+  await page.reload()
+  await expect(walked).toBeVisible()
+  expect(requests).toBe(2)
 })
 
 test('GPS denial, manual origin and stop, routing failure and persistent walking override', async ({ context, page }) => {

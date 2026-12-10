@@ -39,14 +39,34 @@ export const defaultTrip: Trip = { routeKey: '', lockedStop: null, speed: 4.5, w
 const defaults: Preferences = { trip: defaultTrip, favourites: [], manualOrigin: null, theme: 'system' }
 const storageKey = 'hk-bus-leavenow:v1'
 
+export function isPoint(value: unknown): value is Point {
+  const point = value as Point | null | undefined
+  return !!point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
+    Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180
+}
+
+function readTrip(value?: Partial<Trip> | null): Trip {
+  const { routeKey, lockedStop, speed, walkOverride, buffer } = value ?? defaultTrip
+  return {
+    routeKey: typeof routeKey === 'string' ? routeKey : '',
+    lockedStop: typeof lockedStop === 'string' ? lockedStop : null,
+    speed: typeof speed === 'number' && speed >= 0.5 && speed <= 25 ? speed : defaultTrip.speed,
+    walkOverride: typeof walkOverride === 'number' && walkOverride >= 0 && walkOverride <= 180 ? walkOverride : null,
+    buffer: typeof buffer === 'number' && buffer >= 0 && buffer <= 15 ? buffer : defaultTrip.buffer,
+  }
+}
+
 export function readPreferences(storage?: Pick<Storage, "getItem">): Preferences {
   try {
     const value = JSON.parse((storage ?? localStorage).getItem(storageKey) ?? 'null') as Partial<Preferences> | null
+    const favourites = Array.isArray(value?.favourites) ? value.favourites : []
     return {
-      trip: { ...defaultTrip, ...value?.trip },
-      favourites: Array.isArray(value?.favourites) ? value.favourites : [],
-      manualOrigin: value?.manualOrigin ?? null,
-      theme: value?.theme ?? 'system',
+      trip: readTrip(value?.trip),
+      favourites: favourites.flatMap(entry => typeof entry?.id === 'string' && typeof entry.label === 'string'
+        ? [{ ...readTrip(entry), id: entry.id, label: entry.label }]
+        : []),
+      manualOrigin: isPoint(value?.manualOrigin) ? value.manualOrigin : null,
+      theme: value?.theme === 'light' || value?.theme === 'dark' ? value.theme : 'system',
     }
   } catch {
     return defaults
@@ -115,8 +135,7 @@ export function routeStops(item: BusRoute, stopList: EtaDb['stopList']): Stop[] 
   return ids.flatMap((id, seq) => {
     const stop = stopList[id]
     const point = stop?.location
-    return point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
-      Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180
+    return isPoint(point)
       ? [{ id, seq, point, name: stop.name.zh || stop.name.en }]
       : []
   })

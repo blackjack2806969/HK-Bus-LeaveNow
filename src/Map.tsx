@@ -28,7 +28,10 @@ export function TransportMap({ origin, selected, stops = emptyStops, walk, onSto
   const [tilesUnavailable, setTilesUnavailable] = useState(false)
 
   useEffect(() => {
-    const instance = L.map(element.current!, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, zoomSnap: 0.5 })
+    // Leaflet's zoom transition fallback can fire after a removed map loses its panes.
+    const instance = L.map(element.current!, {
+      zoomControl: false, attributionControl: false, scrollWheelZoom: false, zoomSnap: 0.5, zoomAnimation: false,
+    })
       .setView(origin ?? selected?.point ?? centre, origin || selected ? 16 : 12)
     map.current = instance
     features.current = L.layerGroup().addTo(instance)

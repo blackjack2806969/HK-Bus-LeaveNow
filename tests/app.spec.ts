@@ -701,6 +701,22 @@ for (const scenario of [{ old: true, expected: 'ETA 資料未能更新' }, { emp
   })
 }
 
+test('closing the expanded map immediately after zoom leaves no pending Leaflet error', async ({ context, page }) => {
+  await mockData(context)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('.')
+  await page.getByRole('button', { name: '放大地圖' }).click()
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => {
+    document.querySelector<HTMLButtonElement>('dialog button[aria-label="關閉"]')!.click()
+    resolve()
+  })))
+  await page.waitForTimeout(300) // Leaflet's zoom transition fallback runs after 250 ms.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('mobile browser zoom stays fixed while Leaflet handles touch gestures', async ({ context, page }) => {
   await mockData(context)
   await page.goto('.')

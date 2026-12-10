@@ -5,6 +5,7 @@
 - Recover valid settings and favourites when local data contains malformed entries, and refetch invalid walking-cache entries.
 - Discard the old GPS fix when switching from a manual location back to GPS.
 - Suspend countdown ticks while the app is hidden and refresh the clock when it becomes visible.
+- Prevent a Leaflet error when closing or replacing a map during a zoom.
 
 ## 1.1.9
 

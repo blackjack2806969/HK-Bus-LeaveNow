@@ -181,7 +181,7 @@ npm run test:browser
 完成 production build 之後：
 
 ```sh
-HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search'
+HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search|mobile route keypad'
 HK_LIVE=1 npm run test:browser -- --grep 'live browser'
 ```
 

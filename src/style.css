@@ -148,6 +148,45 @@ main { padding-bottom: calc(89px + env(safe-area-inset-bottom)); }
 .search input { flex: 1; width: 0; min-height: 49px; background: transparent; border: 0; color: var(--text); outline: none; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search button { width: 44px; height: 44px; background: transparent; border: 0; }
+.route-search-content { display: grid; gap: 12px; }
+.app:has(.route-keypad) { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
+.app:has(.route-keypad) main { display: flex; flex-direction: column; overflow: auto; padding-bottom: 0; }
+.app:has(.route-keypad) .bottom-nav { position: static; margin-inline: calc((100% - 100vw) / 2); }
+.routes-page:has(.route-keypad) { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 0; }
+.routes-page:has(.route-keypad) .route-search-content {
+  flex: 1; min-height: 64px; overflow-y: auto; align-content: start; padding: 0 3px 10px;
+}
+.route-keypad { padding-block: 4px 8px; border-top: 1px solid var(--edge); }
+.route-keypad-top { display: flex; justify-content: space-between; gap: 6px; }
+.route-keypad-top button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 0 8px; border: 0; background: transparent; color: var(--accent); font-size: .8rem;
+}
+.route-keypad-keys { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; height: 191px; }
+.route-keypad-digits, .route-keypad-letters { display: grid; gap: 5px; grid-auto-rows: 44px; align-content: start; }
+.route-keypad-digits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.route-keypad-letters {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-gutter: stable; padding-bottom: 2px;
+}
+@media (min-width: 390px) {
+  .route-keypad-keys { grid-template-columns: 1.17fr 1fr; }
+  .route-keypad-letters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.route-keypad-keys button {
+  padding: 0; border: 1px solid var(--edge); border-radius: 10px;
+  background: var(--raised); color: var(--text); font: 700 1.1rem var(--mono);
+}
+.route-keypad-letters button { background: var(--soft); color: var(--accent); }
+.route-keypad-digits button:nth-child(10) { font-family: inherit; font-size: .8rem; }
+.route-keypad button:active { background: var(--accent); color: var(--accent-ink); }
+.route-keypad-keys button:focus-visible { outline-offset: -3px; }
+
+@media (max-height: 700px) {
+  .app:has(.route-keypad) .topbar { min-height: 55px; }
+  .routes-page:has(.route-keypad) .page-heading { display: none; }
+  .routes-page:has(.route-keypad) .route-search-content { gap: 6px; }
+}
 .segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 3px; border: 1px solid var(--edge); border-radius: 13px; background: var(--card); }
 .segmented button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 43px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: .87rem; }
 .segmented button.active { color: var(--accent); background: var(--soft); font-weight: 700; }

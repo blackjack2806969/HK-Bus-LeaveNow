@@ -178,7 +178,7 @@ npm run test:browser
 After building for production:
 
 ```sh
-HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search'
+HK_SCREENSHOTS=1 npm run test:browser -- --grep 'mobile search|mobile route keypad'
 HK_LIVE=1 npm run test:browser -- --grep 'live browser'
 ```
 

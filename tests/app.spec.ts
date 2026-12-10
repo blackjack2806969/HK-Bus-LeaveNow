@@ -88,7 +88,6 @@ test('mobile search, direction, automatic walking, buffer, saved favourite and f
   await page.getByRole('searchbox').fill('1')
   await expect(page.getByText('往 竹園邨')).toBeVisible()
   await expect(page.getByText('服務類別 2')).toBeVisible()
-  await screenshot(page, 'routes')
   await routeButton(page).click()
   await expect(page.getByText('拔萃男書院，太子道西')).toBeVisible()
   await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
@@ -112,6 +111,94 @@ test('mobile search, direction, automatic walking, buffer, saved favourite and f
   await expect(page.getByText('延誤')).toBeVisible()
   expect(etaRequests()).toBeGreaterThan(1)
   await expect(page).toHaveURL(/#countdown$/)
+})
+
+test('mobile route keypad searches numbers and letters, switches input modes, and stays above navigation', async ({ context, page }) => {
+  await mockData(context)
+  const sample = fixtureDb.routeList['1+1+CHUK YUEN ESTATE+STAR FERRY']
+  const routes = [
+    ['1A', '中秀茂坪'], ['33', '荃灣西站'], ['277X', '藍田站'], ['A43', '機場'],
+    ['E21', '大角咀'], ['N269', '美孚'], ['B1', '落馬洲站'], ['C4', '測試路線'],
+    ['K52', '測試路線'], ['M47', '測試路線'], ['P960', '測試路線'], ['R8', '測試路線'],
+    ['S56', '東涌站'], ['Y2', '測試路線'], ['Z2', '測試路線'],
+  ]
+  await context.route(catalogueUrl, route => route.fulfill({ json: {
+    ...fixtureDb,
+    routeList: {
+      ...fixtureDb.routeList,
+      ...Object.fromEntries(routes.map(([number, zh]) => [number, { ...sample, route: number, dest: { zh, en: number } }])),
+      gmb: { ...sample, route: '33', co: ['gmb'], gtfsId: '2000001', bound: { gmb: 'O' },
+        stops: { gmb: sample.stops.kmb }, dest: { zh: '海港城', en: 'Harbour City' } },
+    },
+  } }))
+  await page.goto('./#routes')
+  const query = page.getByRole('searchbox')
+  const keypad = page.getByRole('group', { name: '路線鍵盤' })
+  const press = (key: string) => keypad.getByRole('button', { name: key, exact: true }).tap()
+  await expect(keypad).toBeHidden()
+  await query.tap()
+  await expect(query).toHaveAttribute('inputmode', 'none')
+  await press('1')
+  await press('A')
+  await expect(query).toHaveValue('1A')
+  await expect(page.getByRole('button', { name: /往 中秀茂坪/ })).toBeVisible()
+  if (capture) {
+    await press('退格')
+    await expect(page.getByText('服務類別 2')).toBeVisible()
+    await screenshot(page, 'routes')
+    await press('A')
+  }
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const panel = await keypad.boundingBox()
+    const nav = await navigation(page).boundingBox()
+    expect(panel!.y + panel!.height).toBeLessThanOrEqual(nav!.y + 1)
+    expect(nav!.y + nav!.height).toBeLessThanOrEqual(568)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  }
+  await press('退格')
+  await expect(query).toHaveValue('1')
+  await press('清除')
+  await press('3')
+  await press('3')
+  const categories = page.getByRole('group', { name: '交通工具' })
+  const rows = page.locator('.route-row')
+  await expect(rows).toHaveCount(1)
+  await categories.getByRole('button', { name: '小巴', exact: true }).tap()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('海港城')
+  await categories.getByRole('button', { name: '全部', exact: true }).tap()
+  await expect(rows).toHaveCount(2)
+  await press('收起鍵盤')
+  await expect(keypad).toBeHidden()
+  await expect(query).toHaveValue('33')
+  await query.tap()
+  for (const number of ['277X', 'A43', 'E21', 'N269', 'Z2']) {
+    await press('清除')
+    for (const key of number) await press(key)
+    await expect(query).toHaveValue(number)
+    await expect(rows).toHaveCount(1)
+  }
+  await press('系統鍵盤')
+  await expect(keypad).toBeHidden()
+  await expect(query).toBeFocused()
+  await expect(query).toHaveAttribute('inputmode', 'search')
+  await query.fill('藍田')
+  await expect(rows.first()).toContainText('277X')
+  await page.getByRole('button', { name: '使用路線鍵盤' }).tap()
+  await expect(keypad).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('1A')
+  await expect(query).toHaveValue('1A')
+  await rows.first().tap()
+  await expect(page).toHaveURL(/#countdown$/)
+  await expect(keypad).toBeHidden()
+  await navigation(page).getByRole('link', { name: '路線' }).tap()
+  await query.tap()
+  await navigation(page).getByRole('link', { name: '常用' }).tap()
+  await expect(keypad).toBeHidden()
 })
 
 test('route category filters nearby and search results and survives reload', async ({ context, page }) => {

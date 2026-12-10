@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.9
+
+- Add a compact route-search keypad with catalogue-based letters and a switch to the system keyboard for destination search.
+
 ## 1.1.8
 
 - Filter nearby and searched routes by bus, minibus, or all operators, and remember the selection.

@@ -97,7 +97,8 @@ export default function App() {
     setPanel(undefined)
   }
   const close = () => setPanel(undefined)
-  const geoLabels = { locating: '定位中', ready: '位置已鎖定', denied: 'GPS 未授權', inaccurate: '定位未夠準確', unavailable: 'GPS 未能定位', manual: '手動位置' }
+  const geoLabels = { locating: '定位中…', ready: '位置已鎖定', approximate: '定位精度較低', denied: 'GPS 未授權', inaccurate: '定位未夠準確', unavailable: 'GPS 未能定位', manual: '手動位置' }
+  const accuracy = geo.accuracy === undefined ? undefined : Math.ceil(geo.accuracy)
   const panelTitles = { settings: '設定', location: '出發位置', pick: '選擇出發位置', map: '車站及步行路線', stops: '選擇上車站', save: '儲存常用路線', delete: '刪除常用路線' }
   const savedRouteMissing = !!trip.routeKey && !!db && !item
 
@@ -108,7 +109,7 @@ export default function App() {
         <div><strong>留多陣</strong><span>LeaveNow</span></div>
       </a>
       <div className="header-actions">
-        <button className="gps-pill" type="button" onClick={() => setPanel('location')} data-ready={geo.status === 'ready' || geo.status === 'manual'}><LocateFixed size={15} /> {geoLabels[geo.status]}</button>
+        <button className="gps-pill" type="button" onClick={() => setPanel('location')} data-ready={geo.status === 'ready' || geo.status === 'manual'}><LocateFixed size={15} /> {geoLabels[geo.status]}{geo.status === 'ready' && ' · 約 ' + accuracy + ' 米'}</button>
         <button className="icon-action settings-button" type="button" aria-label="設定" onClick={() => setPanel('settings')}><SettingsIcon size={21} /></button>
       </div>
     </header>
@@ -151,7 +152,10 @@ export default function App() {
 
     {panel && <Modal key={panel} title={panelTitles[panel]} close={close}>
       {panel === 'settings' && <Settings trip={trip} theme={prefs.theme} change={patchTrip} setTheme={theme => setPrefs(previous => ({ ...previous, theme }))} openLocation={() => setPanel('location')} />}
-      {panel === 'location' && <LocationOptions manual={!!prefs.manualOrigin} setManual={() => setOrigin(null)} retry={() => { geo.retry(); close() }} pick={() => setPanel('pick')} />}
+      {panel === 'location' && <LocationOptions manual={!!prefs.manualOrigin} setManual={() => setOrigin(null)}
+        retry={() => { geo.retry(); close() }} pick={() => setPanel('pick')}
+        approximateAccuracy={geo.status === 'approximate' ? accuracy : undefined}
+        acceptApproximate={() => { geo.acceptApproximate(); close() }} />}
       {panel === 'pick' && <TransportMap origin={geo.origin} selected={plan.stop} expanded onPick={setOrigin} />}
       {panel === 'map' && <>
         <TransportMap origin={geo.origin} selected={plan.stop} stops={markerStops} walk={plan.walk} expanded onStop={lockStop} />

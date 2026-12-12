@@ -523,6 +523,132 @@ test('idle pause survives foreground and resume refreshes ETA without another wa
   expect(requests.walk).toBe(walking)
 })
 
+type GpsMock = {
+  watches: { success: PositionCallback; failure: PositionErrorCallback; options: PositionOptions }[]
+  cleared: number[]
+}
+declare global {
+  interface Window { gpsMock: GpsMock }
+}
+
+async function openWithMockGps(context: BrowserContext, page: Page) {
+  await mockData(context)
+  await page.clock.install()
+  const origins: { lat: number; lon: number }[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.hostname === 'valhalla1.openstreetmap.de') origins.push(JSON.parse(url.searchParams.get('json')!).locations[0])
+  })
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]) },
+    }))
+    const mock: GpsMock = { watches: [], cleared: [] }
+    window.gpsMock = mock
+    navigator.geolocation.watchPosition = (success, failure, options) => mock.watches.push({ success, failure: failure!, options: options! })
+    navigator.geolocation.clearWatch = id => { mock.cleared.push(id) }
+  }, { routeKey, trip: defaultTrip, station })
+  await page.goto('.')
+  await expect.poll(() => page.evaluate(() => window.gpsMock.watches.length)).toBe(1)
+  expect(await page.evaluate(() => window.gpsMock.watches[0].options))
+    .toEqual({ enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 })
+  return {
+    origins,
+    cleared: () => page.evaluate(() => window.gpsMock.cleared),
+    fix: (accuracy: number, lat = publicOrigin.lat, id = 1) => page.evaluate(({ accuracy, lat, lng, id }) => {
+      window.gpsMock.watches[id - 1].success({ coords: { latitude: lat, longitude: lng, accuracy } } as GeolocationPosition)
+    }, { accuracy, lat, lng: publicOrigin.lng, id }),
+    fail: (code: number, id = 1) => page.evaluate(({ code, id }) => {
+      window.gpsMock.watches[id - 1].failure({ code } as GeolocationPositionError)
+    }, { code, id }),
+  }
+}
+
+for (const accuracies of [[20], [140, 80, 25]]) {
+  test('GPS locks at the accurate fix (' + accuracies.join(' → ') + ' m) and ignores late fixes', async ({ context, page }) => {
+    const gps = await openWithMockGps(context, page)
+    for (const accuracy of accuracies.slice(0, -1)) {
+      await gps.fix(accuracy, publicOrigin.lat + 0.001)
+      await page.clock.fastForward(2000)
+      await expect(page.getByRole('button', { name: '定位中…' })).toBeVisible()
+      await expect(page.locator('.map-origin')).toHaveCount(0)
+      expect(gps.origins).toHaveLength(0)
+      expect(await gps.cleared()).toEqual([])
+    }
+    await gps.fix(accuracies.at(-1)!)
+    await expect(page.getByRole('button', { name: '位置已鎖定 · 約 ' + accuracies.at(-1) + ' 米' })).toBeVisible()
+    expect(await gps.cleared()).toEqual([1])
+    await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+    await gps.fix(3, publicOrigin.lat + 0.002)
+    await page.clock.fastForward(20_000)
+    expect(gps.origins).toEqual([{ lat: publicOrigin.lat, lon: publicOrigin.lng }])
+    expect(await gps.cleared()).toEqual([1])
+  })
+}
+
+for (const accuracy of [45, 100]) {
+  test('GPS deadline uses the best ' + accuracy + ' m fix with the required confirmation', async ({ context, page }) => {
+    const gps = await openWithMockGps(context, page)
+    await gps.fix(accuracy)
+    await gps.fix(accuracy + 25, publicOrigin.lat + 0.001)
+    await page.clock.fastForward(10_000)
+    await expect(page.getByRole('button', { name: '定位中…' })).toBeVisible()
+    expect(gps.origins).toHaveLength(0)
+    await page.clock.fastForward(5000)
+    if (accuracy > 60) {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.getByRole('button', { name: '定位精度較低' }).click()
+      await expect(page.getByText(/裝置估算誤差約 100 米/)).toBeVisible()
+      await expect(page.getByRole('button', { name: '重新定位' })).toBeVisible()
+      await expect(page.getByRole('button', { name: '手動揀位置' })).toBeVisible()
+      await expect(page.locator('.map-origin')).toHaveCount(0)
+      expect(gps.origins).toHaveLength(0)
+      await gps.fix(5, publicOrigin.lat + 0.002)
+      await page.getByRole('button', { name: '使用此位置' }).click()
+    }
+    await expect(page.getByRole('button', { name: '位置已鎖定 · 約 ' + accuracy + ' 米' })).toBeVisible()
+    if (accuracy > 60) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    expect(await gps.cleared()).toEqual([1])
+    await expect(page.getByText('步行路線 · 320 米 · 5 分鐘')).toBeVisible()
+    expect(gps.origins).toEqual([{ lat: publicOrigin.lat, lon: publicOrigin.lng }])
+  })
+}
+
+test('GPS rejects coarse fixes and a timed-out retry without accepting cancelled callbacks', async ({ context, page }) => {
+  const gps = await openWithMockGps(context, page)
+  await gps.fix(190)
+  await gps.fix(151)
+  await page.clock.fastForward(15_000)
+  await page.getByRole('button', { name: '定位未夠準確' }).click()
+  await page.getByRole('button', { name: '重新定位' }).click()
+  await expect.poll(() => page.evaluate(() => window.gpsMock.watches.length)).toBe(2)
+  await gps.fix(5) // A callback from the expired watch must not affect the retry.
+  await gps.fail(3, 2)
+  await expect(page.getByRole('button', { name: 'GPS 未能定位' })).toBeVisible()
+  expect(await gps.cleared()).toEqual([1, 2])
+  expect(gps.origins).toHaveLength(0)
+})
+
+test('GPS manual selection cancels an active retry and ignores its late callback', async ({ context, page }) => {
+  const gps = await openWithMockGps(context, page)
+  const locating = page.getByRole('button', { name: '定位中…' })
+  await locating.click()
+  await page.getByRole('button', { name: '重新定位' }).click()
+  await expect.poll(gps.cleared).toEqual([1])
+  await expect.poll(() => page.evaluate(() => window.gpsMock.watches.length)).toBe(2)
+  await gps.fix(140, publicOrigin.lat, 2)
+  await locating.click()
+  await page.getByRole('button', { name: '手動揀位置' }).click()
+  await page.getByRole('button', { name: '使用呢個位置' }).click()
+  await expect(page.getByRole('button', { name: '手動位置' })).toBeVisible()
+  await expect.poll(gps.cleared).toEqual([1, 2])
+  await gps.fix(3, publicOrigin.lat + 0.002, 2)
+  await page.clock.fastForward(15_000)
+  await expect(page.getByRole('button', { name: '手動位置' })).toBeVisible()
+  expect(gps.origins).toHaveLength(1)
+  expect(gps.origins[0].lat).not.toBe(publicOrigin.lat + 0.002)
+})
+
 test('locks GPS for the session and routes again only after explicit relocation', async ({ context, page }) => {
   const etaRequests = await mockData(context)
   const origins: { lat: number; lon: number }[] = []
@@ -541,11 +667,11 @@ test('locks GPS for the session and routes again only after explicit relocation'
       }))
     }
     const geolocation = navigator.geolocation
-    const getPosition = geolocation.getCurrentPosition.bind(geolocation)
+    const watchPosition = geolocation.watchPosition.bind(geolocation)
     let fixes = 0
-    geolocation.getCurrentPosition = (...args) => {
+    geolocation.watchPosition = (...args) => {
       document.documentElement.dataset.gpsFixes = String(++fixes)
-      getPosition(...args)
+      return watchPosition(...args)
     }
   }, { routeKey, trip: defaultTrip, station })
   await page.goto('.')
@@ -598,14 +724,15 @@ test('leaving manual location mode never restores an old GPS fix after permissio
   await mockData(context)
   await page.addInitScript(origin => {
     let attempts = 0
-    navigator.geolocation.getCurrentPosition = (resolve, reject) => {
+    navigator.geolocation.watchPosition = (resolve, reject) => {
       if (attempts++ === 0) resolve({ coords: { latitude: origin.lat, longitude: origin.lng, accuracy: 12 } } as GeolocationPosition)
       else reject?.({ code: 1 } as GeolocationPositionError)
+      return attempts
     }
   }, publicOrigin)
   await page.goto('.')
   await page.getByRole('button', { name: '位置已鎖定' }).click()
-  await page.getByRole('button', { name: '喺地圖揀位置' }).click()
+  await page.getByRole('button', { name: '手動揀位置' }).click()
   await page.getByRole('button', { name: '使用呢個位置' }).click()
   await page.getByRole('button', { name: '手動位置' }).click()
   await page.getByRole('button', { name: '轉用 GPS 定位' }).click()
@@ -652,12 +779,15 @@ test('GPS denial, manual origin and stop, routing failure and persistent walking
   await mockData(context, { denied: true, walkFails: true })
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'geolocation', {
-      value: { getCurrentPosition: (_: unknown, reject: (error: { code: number }) => void) => reject({ code: 1 }) },
+      value: {
+        watchPosition: (_: unknown, reject: (error: { code: number }) => void) => { reject({ code: 1 }); return 1 },
+        clearWatch: () => undefined,
+      },
     })
   })
   await page.goto('.')
   await page.getByRole('button', { name: 'GPS 未授權' }).click()
-  await page.getByRole('button', { name: '喺地圖揀位置' }).click()
+  await page.getByRole('button', { name: '手動揀位置' }).click()
   await page.getByRole('button', { name: '使用呢個位置' }).click()
   await expect(page.getByRole('button', { name: '手動位置' })).toBeVisible()
   await navigation(page).getByRole('link', { name: '路線' }).click()

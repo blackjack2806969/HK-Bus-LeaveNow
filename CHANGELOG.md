@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.11
+
+- Watch GPS for up to 15 seconds to find a better indoor fix. Lock immediately at 30 m reported uncertainty or less, or consider the best fix at the deadline.
+- Show reported uncertainty for a locked GPS fix and ask for confirmation when it exceeds 60 m and is at most 150 m. Routing starts only after an origin is accepted.
+
 ## 1.1.10
 
 - Recover valid settings and favourites when local data contains malformed entries, and refetch invalid walking-cache entries.

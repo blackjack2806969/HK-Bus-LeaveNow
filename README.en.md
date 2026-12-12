@@ -66,7 +66,7 @@ If the bus arrives in 16 minutes, the walk takes 5 minutes and the buffer is 3 m
 | --- | --- |
 | Live departure countdown | Updates every second; suggests the earliest reachable departure and allows manual selection. |
 | Automatic stop selection | Selects a compatible stop using route direction and pedestrian travel time; manual stop locking is supported. |
-| Session-based GPS lock | Locks the first acceptable location fix to avoid GPS drift; relocate or select a point on the map manually. |
+| Session-based GPS lock | Looks for the best GPS fix for up to 15 seconds, then locks the starting point to avoid GPS drift. |
 | Pedestrian routing | Valhalla walking distance and duration, configurable walking speed and manual walking-time override. |
 | Safety buffer | 0–15 minutes, default 3 minutes. |
 | Route search | Search by number or destination, browse nearby routes and filter by bus / minibus / all; remembers the filter. |
@@ -129,7 +129,8 @@ No dedicated backend, database or account system. Expected recurring infrastruct
 - The route catalogue uses the upstream `hk-bus-eta` client and mirror fallback. Operator-specific ETA adapters retain HTTP errors, provider timestamps, direction, stop sequence and service information.
 - ETA usually refreshes every 30 seconds in the visible countdown view; MTR Bus generally supplies a 60-second interval. Provider delays and rate limits are respected. Foreground refresh is guarded against unnecessary requests.
 - After 30 minutes without user interaction, ETA polling pauses and the previous data is marked stale. Explicit resume fetches fresh ETA; returning to the foreground does not bypass an existing idle pause.
-- The first acceptable GPS fix locks the origin for the session. Choose「重新定位」or a point on the map to change it.
+- GPS locks immediately if reported uncertainty reaches 30 m or less. After 15 seconds, the best fix is accepted at 60 m or less. A fix above 60 m and up to 150 m needs confirmation through「使用此位置」. If no usable fix is available, choose「重新定位」to retry or「手動揀位置」to pick a point on the map.
+- GPS stops watching once acquisition ends. Walking routing starts after an origin is accepted. The displayed distance is the device’s estimate of uncertainty. Indoor positioning may be less accurate. On iPhone, enable Precise Location in the location permission settings if needed.
 - The stop resolver compares up to three compatible stops within 800 metres; if none are nearby, it can try the nearest compatible stop within 2 km.
 - Walking routes are cached on-device for up to seven days (24 entries). Requests are spaced at least 1.1 seconds apart per app instance. HTTP 429 triggers a cooldown of at least 60 seconds or the provider's longer Retry-After interval. This is not a global rate limiter.
 - If pedestrian routing fails, choose a nearby stop using the labelled straight-line distance, then enter walking time manually. Route geometry is only shown when obtained from the provider or cache.

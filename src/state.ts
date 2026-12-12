@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchEtaDb, type EtaDb } from 'hk-bus-eta'
 import { fetchBusEta } from './eta'
-import { automaticCandidates, matchDepartures, stopKey, usableDepartures } from './model'
+import { automaticCandidates, isPoint, matchDepartures, stopKey, usableDepartures } from './model'
 import type { BusRoute, Departure, Point, Stop, Trip } from './model'
 import { routingEnabled, walkingRoute, type Walk } from './walking'
 
@@ -46,36 +46,83 @@ export function useNetwork() {
   return online
 }
 
-type GeoStatus = 'locating' | 'ready' | 'denied' | 'inaccurate' | 'unavailable'
+type Fix = { point: Point; accuracy: number }
+type Gps =
+  | { status: 'ready' | 'approximate'; fix: Fix }
+  | { status: 'locating' | 'denied' | 'inaccurate' | 'unavailable'; fix?: undefined }
+const GPS_WINDOW_MS = 15_000
+
 export function useOrigin(manual: Point | null) {
-  const [position, setPosition] = useState<Point | null>(null)
-  const [status, setStatus] = useState<GeoStatus>('locating')
+  const [gps, setGps] = useState<Gps>({ status: 'locating' })
   const [requested, setRequested] = useState(0)
   useEffect(() => {
     if (manual) {
-      setPosition(null)
+      setGps({ status: 'locating' })
       return
     }
-    if (!navigator.geolocation) {
-      setStatus('unavailable')
+    const geolocation = navigator.geolocation
+    if (!geolocation) {
+      setGps({ status: 'unavailable' })
       return
     }
+    setGps({ status: 'locating' })
     let active = true
-    setStatus('locating')
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
+    let watch: number | undefined
+    let best: Fix | undefined
+    const deadline = Date.now() + GPS_WINDOW_MS
+    function stop() {
       if (!active) return
-      if (!Number.isFinite(coords.accuracy) || coords.accuracy > 150) {
-        setStatus('inaccurate')
-        return
-      }
-      setPosition({ lat: coords.latitude, lng: coords.longitude })
-      setStatus('ready')
-    }, error => {
-      if (active) setStatus(error.code === 1 ? 'denied' : 'unavailable')
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 })
-    return () => { active = false }
+      active = false
+      clearTimeout(timer)
+      if (watch !== undefined) geolocation.clearWatch(watch)
+    }
+    function finish(result: Gps) {
+      if (!active) return
+      stop()
+      setGps(result)
+    }
+    function finishBest() {
+      if (!best) finish({ status: 'unavailable' })
+      else if (best.accuracy <= 60) finish({ status: 'ready', fix: best })
+      else if (best.accuracy <= 150) finish({ status: 'approximate', fix: best })
+      else finish({ status: 'inaccurate' })
+    }
+    const timer = setTimeout(finishBest, GPS_WINDOW_MS)
+    try {
+      watch = geolocation.watchPosition(({ coords }) => {
+        if (!active) return
+        if (Date.now() >= deadline) {
+          finishBest()
+          return
+        }
+        const point = { lat: coords.latitude, lng: coords.longitude }
+        const accuracy = coords.accuracy
+        if (!isPoint(point) || !Number.isFinite(accuracy) || accuracy < 0) return
+        if (!best || accuracy < best.accuracy) best = { point, accuracy }
+        if (accuracy <= 30) finish({ status: 'ready', fix: best })
+      }, error => {
+        if (error.code === 1) finish({ status: 'denied' })
+        else if (error.code === 3) finishBest()
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: GPS_WINDOW_MS })
+      if (!active) geolocation.clearWatch(watch)
+    } catch {
+      finish({ status: 'unavailable' })
+    }
+    return stop
   }, [manual, requested])
-  return { origin: manual ?? position, status: manual ? 'manual' as const : status, retry: () => setRequested(previous => previous + 1) }
+
+  return {
+    origin: manual ?? (gps.status === 'ready' ? gps.fix.point : null),
+    status: manual ? 'manual' as const : gps.status,
+    accuracy: manual ? undefined : gps.fix?.accuracy,
+    retry: () => {
+      setGps({ status: 'locating' })
+      setRequested(previous => previous + 1)
+    },
+    acceptApproximate: () => setGps(current => current.status === 'approximate'
+      ? { status: 'ready', fix: current.fix }
+      : current),
+  }
 }
 
 type StopPlan = { stop?: Stop; walk?: Walk; routing: 'loading' | 'ready' | 'unavailable' }

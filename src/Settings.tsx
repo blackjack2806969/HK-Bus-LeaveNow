@@ -75,13 +75,21 @@ export function Settings({ trip, theme, change, setTheme, openLocation }: {
   </>
 }
 
-export function LocationOptions({ manual, setManual, retry, pick }: {
-  manual: boolean; setManual: () => void; retry: () => void; pick: () => void
+export function LocationOptions({ manual, setManual, retry, pick, approximateAccuracy, acceptApproximate }: {
+  manual: boolean
+  setManual: () => void
+  retry: () => void
+  pick: () => void
+  approximateAccuracy?: number
+  acceptApproximate: () => void
 }) {
   return <div className="form-stack">
     <p>GPS 定位後會鎖定出發位置。你可以重新定位，或者喺地圖揀位置。手動位置會儲存在呢部裝置。</p>
+    <p>室內定位可能冇咁準。iPhone 如有需要，請喺定位權限開啟「精確位置」。顯示嘅米數係裝置估算嘅誤差範圍。</p>
+    {approximateAccuracy !== undefined && <p>定位精度較低，裝置估算誤差約 {approximateAccuracy} 米。請確認呢個位置適唔適合做出發點。</p>}
     {routingEnabled && <p>計算步行路線時，出發同車站座標會傳俾 FOSSGIS Valhalla。</p>}
-    <button type="button" className="primary" onClick={pick}><MapPin size={17} /> 喺地圖揀位置</button>
+    {approximateAccuracy !== undefined && <button type="button" className="primary" onClick={acceptApproximate}><Crosshair size={17} /> 使用此位置</button>}
+    <button type="button" className={approximateAccuracy === undefined ? 'primary' : 'secondary'} onClick={pick}><MapPin size={17} /> 手動揀位置</button>
     <button type="button" className="secondary" onClick={manual ? setManual : retry}>
       {manual ? <Navigation size={17} /> : <Crosshair size={17} />}{manual ? '轉用 GPS 定位' : '重新定位'}
     </button>

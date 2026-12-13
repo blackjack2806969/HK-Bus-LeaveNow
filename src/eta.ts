@@ -46,12 +46,20 @@ export function parseOperatorEta(item: BusRoute, stop: Stop, input: unknown, now
           return !!expected && normalized(dest) === expected
         })),
     )
+    const generated = sourceTime(parseTime(data.generated_timestamp))
+    const note = label(entries.find(row => !Number.isFinite(parseTime(row.eta)))?.rmk_tc)
+    const rows = entries.map(row => {
+      const arrival = parseTime(row.eta)
+      const remark = label(row.rmk_tc) || label(row.rmk_en)
+      if (item.company !== 'kmb') return { arrival, remark }
+      const prepared = sourceTime(parseTime(row.data_timestamp))
+      // KMB explicitly labels these rows as timetable departures, even when their ETA stays unchanged.
+      const scheduled = /^(原定班次|預定班次|scheduled bus)$/i.test(remark)
+      return { arrival, remark, sourceTime: scheduled ? generated ?? prepared : prepared }
+    })
+    if (item.company === 'kmb') return { rows, sourceTime: generated, note }
     const times = entries.map(row => parseTime(row.data_timestamp)).filter(Number.isFinite)
-    return {
-      rows: entries.map(row => ({ arrival: parseTime(row.eta), remark: label(row.rmk_tc) || label(row.rmk_en) })),
-      sourceTime: times.length ? Math.min(...times) : sourceTime(parseTime(data.generated_timestamp)),
-      note: label(entries.find(row => !Number.isFinite(parseTime(row.eta)))?.rmk_tc),
-    }
+    return { rows, sourceTime: times.length ? Math.min(...times) : generated, note }
   }
   if (item.company === 'gmb') {
     const entries = list(data.data).filter(row =>

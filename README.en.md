@@ -134,7 +134,8 @@ No dedicated backend, database or account system. Expected recurring infrastruct
 - The stop resolver compares up to three compatible stops within 800 metres; if none are nearby, it can try the nearest compatible stop within 2 km.
 - Walking routes are cached on-device for up to seven days (24 entries). Requests are spaced at least 1.1 seconds apart per app instance. HTTP 429 triggers a cooldown of at least 60 seconds or the provider's longer Retry-After interval. This is not a global rate limiter.
 - If pedestrian routing fails, choose a nearby stop using the labelled straight-line distance, then enter walking time manually. Route geometry is only shown when obtained from the provider or cache.
-- The service worker precaches the application shell and caches successful route catalogue responses. Live ETA stays network-only and in memory. Missing, failed and stale ETA have distinct states; recommendations are paused when offline, after an ETA error, or when a source or successful response is at least 90 seconds old.
+- The service worker precaches the application shell and caches successful route catalogue responses. ETA stays network-only and in memory. A failed refresh shows「更新暫時失敗」and the last successful update time while the selected ETA is still usable. The countdown stops when offline or when the selected prediction or snapshot reaches the existing 90-second freshness limit.
+- KMB live predictions use each departure’s own `data_timestamp`. For explicitly marked timetable departures such as「原定班次」or “Scheduled Bus”, a fresh `generated_timestamp` can reconfirm an unchanged scheduled time. An old response or a cancelled or missing departure still stops the countdown for that departure. [KMB ETA data dictionary](https://data.etabus.gov.hk/datagovhk/kmb_eta_data_dictionary.pdf)
 
 </details>
 

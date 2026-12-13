@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchEtaDb, type EtaDb } from 'hk-bus-eta'
 import { fetchBusEta } from './eta'
-import { automaticCandidates, isPoint, matchDepartures, stopKey, usableDepartures } from './model'
+import { automaticCandidates, isPoint, matchDepartures, stopKey } from './model'
 import type { BusRoute, Departure, Point, Stop, Trip } from './model'
 import { routingEnabled, walkingRoute, type Walk } from './walking'
 
@@ -255,14 +255,13 @@ export function useEta(route: BusRoute | undefined, stop: Stop | undefined, bloc
         const result = await fetchBusEta(route!, stop!, current.signal)
         if (!active || isIdle()) return
         const now = Date.now()
-        const rows = usableDepartures(result.rows, now)
         interval = result.refreshMs ?? 30_000
         earliest = now + interval
         setEta(previous => ({
           key,
           updatedAt: now,
           sourceTime: result.sourceTime,
-          departures: matchDepartures(previous.key === key ? previous.departures : [], rows, () => String(++epoch.current)),
+          departures: matchDepartures(previous.key === key ? previous.departures : [], result.rows, now, () => String(++epoch.current)),
           error: false,
           loading: false,
           note: result.note,

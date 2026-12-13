@@ -67,17 +67,23 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
   const now = useClock()
   const [selection, setSelection] = useState<Departure>()
   const [manual, setManual] = useState(false)
-  const awaitingResume = eta.updatedAt !== null && eta.updatedAt < resumedAt && !eta.error
+  const awaitingResume = eta.updatedAt !== null && eta.updatedAt < resumedAt
   const stale = paused || awaitingResume || etaIsStale(eta.updatedAt, now, online) || etaIsStale(eta.sourceTime, now, online)
-  const current = online && !blocked && !stale && !eta.error && !eta.loading
+  const current = online && !blocked && !stale && eta.updatedAt !== null
   const walkSeconds = trip.walkOverride === null ? walk?.seconds ?? null : trip.walkOverride * 60
   const upcoming = eta.departures.filter(departure => departure.arrival >= now - MINUTE)
-  const recommended = recommend(upcoming, walkSeconds, trip.buffer, now)
+  const isFresh = (departure: Departure) => departure.sourceTime !== null && !etaIsStale(departure.sourceTime ?? null, now, online)
+  const available = upcoming.filter(isFresh)
+  const recommended = current ? recommend(available, walkSeconds, trip.buffer, now) : undefined
   const selected = selection && eta.departures.find(departure => departure.id === selection.id)
+  const selectedStale = !!selected && !isFresh(selected)
+  const unavailable = blocked || !online || stale || (eta.error && !current) ||
+    selectedStale || (upcoming.length > 0 && !available.length)
+  const temporaryFailure = eta.error && current && !unavailable
   const lostSelection = current && !!selection && !selected
-  const target = current ? selected ?? (selection ? undefined : recommended ?? upcoming[0]) : undefined
+  const target = current && !unavailable ? selected ?? (selection ? undefined : recommended ?? available[0]) : undefined
   const remaining = target && walkSeconds !== null ? leaveIn(target.arrival, walkSeconds, trip.buffer, now) : null
-  const next = (current && remaining !== null && remaining < 0) || lostSelection ? recommended : undefined
+  const next = (remaining !== null && remaining < 0) || lostSelection || selectedStale ? recommended : undefined
 
   useEffect(() => {
     if (current && !selection && recommended) setSelection(recommended)
@@ -88,8 +94,8 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
     !stop && plan.routing === 'loading' ? '計算步行路線…' :
     !stop ? '請選擇車站' :
     paused ? '已暫停更新' :
-    awaitingResume && online ? '更新到站預報…' :
-    blocked || !online || eta.error || stale ? 'ETA 資料未能更新' :
+    awaitingResume && online && !eta.error ? '更新到站預報…' :
+    unavailable ? 'ETA 資料未能更新' :
     eta.loading ? '更新到站預報…' :
     lostSelection ? '呢班車暫時冇預報' :
     !target ? '暫時未有班次' :
@@ -98,7 +104,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
     remaining <= 30_000 ? '立即出門' :
     remaining <= 120_000 ? '準備出門' : '仲可以留多'
 
-  const warning = blocked || !online || stale || eta.error || lostSelection || (remaining !== null && remaining <= 120_000)
+  const warning = unavailable || temporaryFailure || lostSelection || (remaining !== null && remaining <= 120_000)
   const seconds = remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000))
   const showClock = seconds !== null && !tooLate
   const clock = showClock ? String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0') : '—:—'
@@ -113,7 +119,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
   if (!item) help = loadingCatalogue ? '載入香港巴士路線…' : catalogueError ? '去路線頁重試載入資料。' : '選好方向後，就可以計算出門時間。'
   else if (!online) help = '而家離線。恢復連線後會重新更新。'
   else if (blocked) help = '營辦商未能分辨呢個站嘅服務變體。請另選車站。'
-  else if (stale || eta.error) help = '暫停倒數，等候新嘅到站預報。'
+  else if (unavailable) help = '暫停倒數，等候新嘅到站預報。'
   else if (!stop && plan.routing !== 'loading') help = origin ? '請從路線車站清單選擇上車站。' : '設定出發位置，或者直接揀車站。'
   else if (target && walkSeconds === null) help = '輸入步行分鐘，就可以開始倒數。'
 
@@ -146,7 +152,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
       }}>繼續更新</button>
     </div>}
     <div className={'countdown-card card' + (warning ? ' warning' : '')}>
-      <div className="countdown-head"><span><Timer size={16} /> 幾時出門</span>{eta.updatedAt && <small className="timemark"><span />{paused ? '舊資料' : stale || eta.error ? '上次' : '更新'} {formatTime(eta.updatedAt)}</small>}</div>
+      <div className="countdown-head"><span><Timer size={16} /> 幾時出門</span>{eta.updatedAt && <small className="timemark"><span />{paused ? '舊資料' : unavailable || eta.error ? '上次' : '更新'} {formatTime(eta.updatedAt)}</small>}</div>
       <div className="countdown-dial">
         <svg className="dial-progress" viewBox="0 0 200 200" aria-hidden="true">
           <circle className="dial-track" cx="100" cy="100" r="94" />
@@ -158,6 +164,7 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
           <div className="dial-unit">{showClock ? '分鐘　／　秒' : '出門倒數'}</div>
         </div>
       </div>
+      {temporaryFailure && <p className="countdown-help" role="status"><CircleAlert size={15} /> 更新暫時失敗</p>}
       {help && <p className="countdown-help">{warning && <CircleAlert size={15} />}{help}</p>}
       {!!next && next.id !== target?.id && <button type="button" className="secondary next-button" onClick={() => chooseDeparture(next, false)}>改搭 {formatTime(next.arrival)} 班次 <ArrowRight size={16} /></button>}
       {item && stop && walkSeconds === null && !blocked && <button type="button" className="secondary next-button" onClick={openSettings}>設定步行時間 <ArrowRight size={16} /></button>}
@@ -183,16 +190,17 @@ export function Countdown({ item, trip, plan, stops, journeyStops, origin, locat
       {!!upcoming.length && <div className="card departures-list">
         {upcoming.map(departure => {
           const active = selection?.id === departure.id || (!selection && target?.id === departure.id)
+          const fresh = current && isFresh(departure)
           const safe = walkSeconds !== null && leaveIn(departure.arrival, walkSeconds, trip.buffer, now) >= 0
-          return <button type="button" className={'departure-row' + (active ? ' active' : '')} disabled={!current}
+          return <button type="button" className={'departure-row' + (active ? ' active' : '')} disabled={!fresh}
             key={departure.id} aria-pressed={active} onClick={() => chooseDeparture(departure, true)}>
             <div><strong>{formatTime(departure.arrival)}</strong>{departure.remark && <small>{departure.remark}</small>}</div>
-            <div>{!current ? '未更新' : active && manual ? '已選擇' : recommended?.id === departure.id ? '建議班次' : active ? '已選擇' : walkSeconds !== null && !safe ? '緩衝不足' : ''}</div>
+            <div>{!fresh ? '未更新' : active && manual ? '已選擇' : recommended?.id === departure.id ? '建議班次' : active ? '已選擇' : walkSeconds !== null && !safe ? '緩衝不足' : ''}</div>
             <span><b>{Math.max(0, Math.ceil((departure.arrival - now) / MINUTE))}</b> 分鐘</span>
           </button>
         })}
       </div>}
-      {!upcoming.length && <div className="empty card">{!stop ? '選擇車站後會顯示班次。' : blocked || !online || stale || eta.error ? '未有可用嘅到站預報。' :
+      {!upcoming.length && <div className="empty card">{!stop ? '選擇車站後會顯示班次。' : unavailable ? '未有可用嘅到站預報。' :
         eta.loading ? '正在取得巴士到站預報…' : eta.note || '暫時未有班次。'}</div>}
     </div>}
   </section>

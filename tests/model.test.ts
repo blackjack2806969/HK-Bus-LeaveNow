@@ -49,15 +49,25 @@ test('cleans invalid and cancelled arrivals, keeping provider delayed updates', 
 })
 
 test('matches a small adjustment and stable provider ID, rejecting competing matches', () => {
-  const one = matchDepartures(trips, [{ arrival: arrival(17), remark: '延誤' }], () => 'new')
+  const one = matchDepartures(trips, [{ arrival: arrival(17), remark: '延誤' }], now, () => 'new')
   assert.equal(one[0].id, '16')
   const uncertain = matchDepartures(trips, [
     { arrival: arrival(15), remark: '' }, { arrival: arrival(17), remark: '' },
-  ], () => 'new')
+  ], now, () => 'new')
   assert.deepEqual(uncertain.map(row => row.id), ['new', 'new'])
   const delayed = matchDepartures([{ ...trips[0], providerId: 'bus' }],
-    [{ arrival: arrival(27), remark: '延誤', providerId: 'bus' }], () => 'new')
+    [{ arrival: arrival(27), remark: '延誤', providerId: 'bus' }], now, () => 'new')
   assert.equal(delayed[0].id, '4')
+})
+
+test('an explicitly cancelled ETA cannot transfer the selected departure ID to a nearby prediction', () => {
+  const incoming = [
+    { arrival: arrival(16), remark: '取消' },
+    { arrival: arrival(17), remark: '' },
+    { arrival: arrival(28), remark: '' },
+  ]
+  const rows = matchDepartures(trips, incoming, now, () => 'new')
+  assert.deepEqual(rows.map(row => row.id), ['new', '28'])
 })
 
 test('compatible stops and shortlist preserve direction, operator and service type', () => {
@@ -77,6 +87,22 @@ test('KMB accepts only the chosen direction, boarding sequence and service type'
   assert.equal(parsed.rows.length, 1)
   assert.equal(parsed.rows[0].arrival, arrival(16))
   assert.throws(() => parseOperatorEta(selected, sampleStop, { data: null }, now))
+})
+
+test('KMB keeps per-row prediction timestamps and dates explicit timetable rows by the response', () => {
+  const row = { route: '1', dir: 'O', seq: 2, service_type: 1 }
+  const old = new Date(now - 2 * MINUTE).toISOString()
+  const result = parseOperatorEta(selected, sampleStop, {
+    generated_timestamp: new Date(now).toISOString(),
+    data: [
+      { ...row, eta: new Date(arrival(16)).toISOString(), data_timestamp: old, rmk_tc: '延誤' },
+      { ...row, eta: new Date(arrival(18)).toISOString(), data_timestamp: old, rmk_tc: '原定班次' },
+      { ...row, eta: new Date(arrival(20)).toISOString(), data_timestamp: old, rmk_en: 'Scheduled Bus' },
+      { ...row, eta: new Date(arrival(22)).toISOString() },
+    ],
+  }, now)
+  assert.equal(result.sourceTime, now)
+  assert.deepEqual(result.rows.map(row => row.sourceTime), [now - 2 * MINUTE, now, now, null])
 })
 
 test('Citybus suppresses variants that the published ETA cannot separate', () => {

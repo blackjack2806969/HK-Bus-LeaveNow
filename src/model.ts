@@ -23,6 +23,7 @@ export type DepartureInput = {
   arrival: number
   remark: string
   providerId?: string
+  sourceTime?: number | null
 }
 export type Departure = DepartureInput & { id: string }
 export const MINUTE = 60_000
@@ -193,19 +194,23 @@ export function usableDepartures(rows: DepartureInput[], now: number) {
   }).sort((a, b) => a.arrival - b.arrival)
 }
 
-export function matchDepartures(previous: Departure[], incoming: DepartureInput[], makeId: () => string): Departure[] {
-  const remaining = new Set(previous)
+export function matchDepartures(previous: Departure[], incoming: DepartureInput[], now: number, makeId: () => string): Departure[] {
+  const rows = usableDepartures(incoming, now)
+  const exact = (row: DepartureInput, old: Departure) => row.providerId
+    ? old.providerId === row.providerId
+    : !old.providerId && old.arrival === row.arrival
+  // Retire a known cancellation before a nearby prediction can inherit its ID.
+  const cancelled = incoming.filter(row => CANCELLED.test(row.remark))
+  const remaining = new Set(previous.filter(old => !cancelled.some(row => exact(row, old))))
   const matches = new Map<DepartureInput, Departure>()
-  for (const row of incoming) {
-    const exact = [...remaining].filter(old => row.providerId
-      ? old.providerId === row.providerId
-      : !old.providerId && old.arrival === row.arrival)
-    if (exact.length === 1) {
-      matches.set(row, exact[0])
-      remaining.delete(exact[0])
+  for (const row of rows) {
+    const same = [...remaining].filter(old => exact(row, old))
+    if (same.length === 1) {
+      matches.set(row, same[0])
+      remaining.delete(same[0])
     }
   }
-  const unmatched = incoming.filter(row => !matches.has(row) && !row.providerId)
+  const unmatched = rows.filter(row => !matches.has(row) && !row.providerId)
   // shortcut: an ETA rank can change, so retain identity only when the time match is unambiguous.
   const close = (row: DepartureInput, old: Departure) => !old.providerId && Math.abs(old.arrival - row.arrival) <= 2 * MINUTE
   for (const row of unmatched) {
@@ -215,5 +220,5 @@ export function matchDepartures(previous: Departure[], incoming: DepartureInput[
       remaining.delete(near[0])
     }
   }
-  return incoming.map(row => ({ ...row, id: matches.get(row)?.id ?? makeId() }))
+  return rows.map(row => ({ ...row, id: matches.get(row)?.id ?? makeId() }))
 }

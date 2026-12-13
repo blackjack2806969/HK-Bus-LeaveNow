@@ -380,7 +380,7 @@ test('277X shade defaults to the selected direction’s terminal in stop order',
   await expect(card.locator('.shade-range').first()).toHaveText('預測範圍：上車站至聯和墟總站')
 })
 
-test('ETA suspends in the background and recovers from an HTTP failure, delay, and removed departure', async ({ context, page }) => {
+test('ETA suspends in the background and recovers from HTTP failure, delay, cancellation, and removal', async ({ context, page }) => {
   await mockData(context)
   await page.clock.install()
   await page.addInitScript(({ routeKey, trip, station }) => {
@@ -389,16 +389,16 @@ test('ETA suspends in the background and recovers from an HTTP failure, delay, a
     }))
   }, { routeKey, trip: defaultTrip, station })
   const base = Date.now()
-  let state: 'initial' | 'error' | 'delayed' | 'removed' = 'initial'
+  let state: 'initial' | 'error' | 'delayed' | 'cancelled' | 'removed' = 'initial'
   let requests = 0
   await context.route(kmb, async route => {
     requests++
     if (state === 'error') return route.fulfill({ status: 503 })
     const timestamp = new Date(await page.evaluate(() => Date.now())).toISOString()
-    const minutes = state === 'initial' ? [16, 28] : state === 'delayed' ? [17, 28] : [28]
+    const minutes = state === 'initial' ? [16, 28] : state === 'delayed' ? [17, 28] : state === 'cancelled' ? [17, 18, 28] : [28]
     await route.fulfill({ json: { data: minutes.map(minute => ({
       route: '1', dir: 'O', seq: 2, service_type: 1, data_timestamp: timestamp,
-      eta: new Date(base + minute * MINUTE).toISOString(), rmk_tc: minute === 17 ? '延誤' : '',
+      eta: new Date(base + minute * MINUTE).toISOString(), rmk_tc: minute === 17 ? state === 'cancelled' ? '取消' : '延誤' : '',
     })) } })
   })
   await page.goto('.')
@@ -415,11 +415,19 @@ test('ETA suspends in the background and recovers from an HTTP failure, delay, a
   await expect(timer).toHaveText(lastTick!)
   state = 'error'
   await visibility(false)
-  await expect(page.getByText('ETA 資料未能更新', { exact: true })).toBeVisible()
-  await expect(timer).toHaveText('—:—')
+  await expect(page.getByText('更新暫時失敗', { exact: true })).toBeVisible()
+  await expect(page.locator('.timemark')).toContainText('上次')
+  await expect(timer).not.toHaveText('—:—')
   state = 'delayed'
   await page.clock.fastForward(31_000)
   await expect(page.locator('.departure-row[aria-pressed="true"]')).toContainText('延誤')
+  await expect(timer).not.toHaveText('—:—')
+  await expect(page.getByText('更新暫時失敗', { exact: true })).toBeHidden()
+  state = 'cancelled'
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText('呢班車暫時冇預報', { exact: true })).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  await page.getByRole('button', { name: /改搭/ }).click()
   await expect(timer).not.toHaveText('—:—')
   state = 'removed'
   await page.clock.fastForward(31_000)
@@ -427,6 +435,133 @@ test('ETA suspends in the background and recovers from an HTTP failure, delay, a
   await expect(timer).toHaveText('—:—')
   await page.getByRole('button', { name: /改搭/ }).click()
   await expect(timer).not.toHaveText('—:—')
+})
+
+test('KMB polling keeps a scheduled or fresh selected departure across five refreshes', async ({ context, page }) => {
+  await mockData(context)
+  const base = Date.parse('2026-12-13T11:49:00+08:00')
+  await page.clock.install({ time: base })
+  await page.addInitScript(({ routeKey, trip, station, origin }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]), walkOverride: 9, buffer: 4 },
+      manualOrigin: origin,
+    }))
+  }, { routeKey, trip: defaultTrip, station, origin: publicOrigin })
+  const requests: string[] = []
+  let releaseRefresh!: () => void
+  const pending = new Promise<void>(resolve => { releaseRefresh = resolve })
+  await context.route(kmb, async route => {
+    requests.push(route.request().url())
+    const cycle = requests.length
+    if (cycle === 2) await pending
+    const timestamp = await page.evaluate(() => Date.now())
+    const row = (minute: number, time: number, remark = '', english = '') => ({
+      route: '1', dir: 'O', seq: 2, service_type: 1,
+      eta: new Date(base + minute * MINUTE).toISOString(),
+      data_timestamp: new Date(time).toISOString(), rmk_tc: remark, rmk_en: english,
+    })
+    await route.fulfill({ json: {
+      generated_timestamp: new Date(cycle === 8 ? base : timestamp).toISOString(),
+      data: [
+        row(27, base - MINUTE, cycle === 1 ? '預定班次' : '原定班次', 'Scheduled Bus'),
+        row(32, cycle === 7 ? base : timestamp, '預報 ' + cycle),
+        row(37, base - MINUTE),
+        row(42, timestamp, '取消'),
+      ],
+    } })
+  })
+  await page.goto('.')
+  const timer = page.getByRole('timer')
+  const rows = page.locator('.departure-row')
+  const selected = page.locator('.departure-row[aria-pressed="true"]')
+  await expect(timer).toHaveText(/^1[34]:/)
+  await expect(selected).toContainText('12:16')
+  await page.clock.fastForward(31_000)
+  try {
+    await expect.poll(() => requests.length).toBe(2)
+    await expect(timer).not.toHaveText('—:—')
+  } finally {
+    releaseRefresh()
+  }
+  await expect(selected).toContainText('原定班次')
+  await expect(timer).not.toHaveText('—:—')
+  await expect(rows.filter({ hasText: '12:26' })).toBeDisabled()
+  await expect(rows.filter({ hasText: '12:31' })).toHaveCount(0)
+  await rows.filter({ hasText: '12:21' }).click()
+
+  for (let cycle = 3; cycle <= 6; cycle++) {
+    await page.clock.fastForward(31_000)
+    await expect.poll(() => requests.length).toBe(cycle)
+    await expect(timer).not.toHaveText('—:—')
+    await expect(selected).toContainText('預報 ' + cycle)
+    await expect(selected).toContainText('12:21')
+    await expect(page.locator('.stop-row')).toContainText('拔萃男書院')
+  }
+  expect(new Set(requests)).toEqual(new Set(['https://data.etabus.gov.hk/v1/transport/kmb/eta/' + station + '/1/1']))
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText('ETA 資料未能更新', { exact: true })).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  await expect(selected).toBeDisabled()
+  const scheduled = rows.filter({ hasText: '12:16' })
+  await expect(scheduled).toBeEnabled()
+  await scheduled.click()
+  await expect(timer).not.toHaveText('—:—')
+  await page.clock.fastForward(31_000)
+  await expect(timer).toHaveText('—:—')
+  await expect(scheduled).toBeDisabled()
+})
+
+test('ETA keeps the last snapshot through failures, expires it, and respects timeout and Retry-After', async ({ context, page }) => {
+  await mockData(context)
+  await page.clock.install()
+  await page.addInitScript(({ routeKey, trip, station }) => {
+    localStorage.setItem('hk-bus-leavenow:v1', JSON.stringify({
+      trip: { ...trip, routeKey, lockedStop: JSON.stringify([station, 1]), walkOverride: 5 },
+    }))
+  }, { routeKey, trip: defaultTrip, station })
+  const base = Date.now()
+  let requests = 0
+  await context.route(kmb, async route => {
+    requests++
+    if (requests === 2) return route.fulfill({ status: 503 })
+    if (requests === 3) return // Leave the request pending so the app times out.
+    if (requests === 4) return route.fulfill({ status: 429, headers: {
+      'Retry-After': '120', 'Access-Control-Expose-Headers': 'Retry-After',
+    } })
+    const timestamp = new Date(await page.evaluate(() => Date.now())).toISOString()
+    await route.fulfill({ json: {
+      generated_timestamp: timestamp,
+      data: [{ route: '1', dir: 'O', seq: 2, service_type: 1, data_timestamp: timestamp,
+        eta: new Date(base + 28 * MINUTE).toISOString() }],
+    } })
+  })
+  await page.goto('.')
+  const timer = page.getByRole('timer')
+  const temporary = page.getByText('更新暫時失敗', { exact: true })
+  const unavailable = page.getByText('ETA 資料未能更新', { exact: true })
+  await expect(timer).toHaveText(/^(19|20):/)
+  const initialUpdate = (await page.locator('.timemark').textContent())!.slice(-5)
+  await page.clock.fastForward(31_000)
+  await expect(temporary).toBeVisible()
+  await expect(page.locator('.timemark')).toHaveText('上次 ' + initialUpdate)
+  await expect(timer).not.toHaveText('—:—')
+  await page.clock.fastForward(31_000)
+  await expect.poll(() => requests).toBe(3)
+  await page.clock.fastForward(11_000)
+  await expect(timer).not.toHaveText('—:—')
+  await page.clock.fastForward(19_000)
+  await expect(unavailable).toBeVisible()
+  await expect(timer).toHaveText('—:—')
+  expect(requests).toBe(3)
+  await page.clock.fastForward(12_000)
+  await expect.poll(() => requests).toBe(4)
+  await page.clock.fastForward(75_000)
+  expect(requests).toBe(4)
+  await page.clock.fastForward(46_000)
+  await expect.poll(() => requests).toBe(5)
+  await expect(timer).not.toHaveText('—:—')
+  await expect(temporary).toBeHidden()
+  await expect(page.locator('.departure-row[aria-pressed="true"]')).toHaveCount(1)
 })
 
 test('Valhalla Retry-After suppresses queued candidates and explicit retries until expiry', async ({ context, page }) => {

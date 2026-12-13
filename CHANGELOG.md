@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.12
+
+- Keep counting down with a still-fresh ETA after a temporary refresh failure, and show the last successful update time.
+- Check KMB live predictions per departure. Use the response time for explicitly marked timetable departures, while retaining the 90-second freshness limit.
+- Prevent an explicitly cancelled departure from passing its selection to a nearby prediction.
+
 ## 1.1.11
 
 - Watch GPS for up to 15 seconds to find a better indoor fix. Lock immediately at 30 m reported uncertainty or less, or consider the best fix at the deadline.
